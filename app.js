@@ -269,7 +269,9 @@ let scheduleDay=today();
 function syncScheduleDay() { if(scheduleDay!==today()){scheduleDay=today();state.week=weekOf(scheduleDay);return true;}return false; }
 window.addEventListener('focus',()=>{const dayChanged=syncScheduleDay(),lessonChanged=refreshCurrentJournal();if(dayChanged||lessonChanged)render();});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){const dayChanged=syncScheduleDay(),lessonChanged=refreshCurrentJournal();if(dayChanged||lessonChanged)render();}});
-if(typeof setInterval==='function')setInterval(()=>{if(syncScheduleDay())render();},60000);
+if(typeof setInterval==='function')setInterval(()=>{
+  if(syncScheduleDay()||(state.tab==='Сегодня'&&!$('#slot-dialog')?.open&&!$('#cloud-dialog')?.open&&document.activeElement?.tagName!=='INPUT'))render();
+},60000);
 function groupName(id) { return data.groups.find(g=>g.id===id)?.name || 'Группа не назначена'; }
 function render() {
   syncScheduleDay();
@@ -292,10 +294,34 @@ function renderContent() {
   if(state.tab==='Аттестация') return renderExams();
   return renderJournal();
 }
+function pairMinutes(time){
+  const [hours, minutes]=time.split(':').map(Number);
+  return hours*60+minutes;
+}
+function scheduledJournalStatus(slot,group,date){
+  const entry=data.lessons[`${group}|${date}|${slot.subject}|${slot.pair}`];
+  if(!entry||entry.deleted)return '';
+  const students=activeStudents(data.groups.find(g=>g.id===group));
+  return students.length&&students.every(s=>entry.marks[s.id]?.attendance)?'filled':'started';
+}
+function renderTodayPair(slot,date,clock,nextPair){
+  const groups=slotGroups(slot);
+  const [start,end]=TIMES[slot.pair-1].split('–');
+  const statuses=groups.map(group=>scheduledJournalStatus(slot,group,date));
+  const sameDay=date===clock.date;
+  const current=sameDay&&clock.minutes>=pairMinutes(start)&&clock.minutes<pairMinutes(end);
+  const elapsed=date<clock.date||(sameDay&&clock.minutes>=pairMinutes(end));
+  const timing=current?'Идёт сейчас':slot===nextPair?'Следующая пара':elapsed?'Время пары прошло':'По расписанию';
+  const progress=!groups.length?'Группы не назначены':statuses.every(s=>s==='filled')?'Посещаемость отмечена':statuses.some(Boolean)?'Журнал заполнен частично':'Журнал не заполнен';
+  const labels={filled:'Посмотреть запись',started:'Продолжить заполнение','':'Открыть журнал'};
+  return `<article class="lesson-card ${current||slot===nextPair?'lesson-card-highlight':''}"><div class="time"><b>${start}</b><span>${end}</span><small>${slot.pair} пара</small></div><div class="lesson-info"><span class="tag color${slot.subject}">${escapeHTML(slot.type)}</span><h3>${SUBJECTS[slot.subject]}</h3><p>${escapeHTML(slotGroupNames(slot))}${slot.room?' · ауд. '+escapeHTML(slot.room):''}</p><div class="pair-status"><span>${timing}</span><span>${progress}</span></div>${slot.sourceNote?`<small class="source-warning">⚠ ${escapeHTML(slot.sourceNote)}</small>`:''}</div><div class="group-links">${groups.map((group,i)=>`<button class="group-journal" data-open="${escapeHTML(slot.id)}" data-open-group="${escapeHTML(group)}">${labels[statuses[i]]} <small>${escapeHTML(groupName(group))}</small></button>`).join('')||`<button data-edit-slot="${escapeHTML(slot.id)}">Назначить группы</button>`}</div></article>`;
+}
 function renderToday() {
+  const clock=moscowClock();
   const day=(new Date(state.date+'T12:00:00Z').getUTCDay()+6)%7;
   const slots=data.schedule.filter(s=>s.week===weekOf(state.date)&&s.day===day).sort((a,b)=>a.pair-b.pair);
-  return `<div class="stats"><div><small>Пары на выбранный день</small><strong>${slots.length}<span>пар</span></strong></div><div><small>Ваши группы</small><strong>${activeGroups().length}<span>групп</span></strong></div><div><small>Студенты в журнале</small><strong>${activeGroups().reduce((n,g)=>n+activeStudents(g).length,0)}<span>человек</span></strong></div></div><div class="section-head"><div><h2>Расписание на день</h2><p class="muted">${new Date(state.date+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})} · ${weekOf(state.date)} неделя</p></div><input aria-label="Дата" type="date" data-filter="date" value="${state.date}"></div><div class="today-layout"><section class="lesson-list">${slots.length?slots.map(s=>`<article class="lesson-card"><div class="time"><b>${TIMES[s.pair-1].split('–')[0]}</b><span>${TIMES[s.pair-1].split('–')[1]}</span><small>${s.pair} пара</small></div><div class="lesson-info"><span class="tag color${s.subject}">${escapeHTML(s.type)}</span><h3>${SUBJECTS[s.subject]}</h3><p>${escapeHTML(slotGroupNames(s))}${s.room?' · ауд. '+escapeHTML(s.room):''}</p></div>${s.sourceNote?`<small class="source-warning">⚠ ${escapeHTML(s.sourceNote)}</small>`:''}<div class="group-links">${slotGroupLinks(s)}${slotGroups(s).length?'':`<button data-edit-slot="${escapeHTML(s.id)}">Назначить группы</button>`}</div></article>`).join(''):'<div class="empty"><h3>На этот день пар нет</h3><p>Можно заполнить журнал или подготовить ведомости.</p></div>'}</section><section class="panel"><p class="eyebrow">БЫСТРЫЙ СТАРТ</p><h2>Всё готово к занятиям</h2><p class="muted">Добавьте студентов и назначьте группы парам.</p><button class="wide" data-tab="Группы">Добавить студентов →</button><button class="wide" data-tab="Расписание">Настроить пары →</button><div class="note">Текущая неделя определяется автоматически по сегодняшней дате.</div></section></div>`;
+  const nextPair=state.date===clock.date?slots.find(slot=>pairMinutes(TIMES[slot.pair-1].split('–')[0])>clock.minutes):null;
+  return `<div class="stats"><div><small>Пары на выбранный день</small><strong>${slots.length}<span>пар</span></strong></div><div><small>Ваши группы</small><strong>${activeGroups().length}<span>групп</span></strong></div><div><small>Студенты в журнале</small><strong>${activeGroups().reduce((n,g)=>n+activeStudents(g).length,0)}<span>человек</span></strong></div></div><div class="section-head"><div><h2>Расписание на день</h2><p class="muted">${new Date(state.date+'T12:00:00Z').toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})} · ${weekOf(state.date)} неделя</p></div><input aria-label="Дата" type="date" data-filter="date" value="${state.date}"></div><div class="today-layout"><section class="lesson-list">${slots.length?slots.map(slot=>renderTodayPair(slot,state.date,clock,nextPair)).join(''):'<div class="empty"><h3>На этот день пар нет</h3><p>Можно заполнить журнал или подготовить ведомости.</p></div>'}</section><section class="panel"><p class="eyebrow">БЫСТРЫЙ СТАРТ</p><h2>Всё готово к занятиям</h2><p class="muted">Добавьте студентов и назначьте группы парам.</p><button class="wide" data-tab="Группы">Добавить студентов →</button><button class="wide" data-tab="Расписание">Настроить пары →</button><div class="note">Текущая неделя определяется автоматически по сегодняшней дате.</div></section></div>`;
 }
 function renderSchedule() {
   return `<div class="toolbar"><div class="segmented">${[1,2].map(w=>`<button data-week="${w}" class="${state.week===w?'active':''}">${w} неделя</button>`).join('')}</div><button data-new-slot="0,1">+ Добавить пару</button></div><div class="schedule-scroll"><div class="schedule-grid"><div class="day-title">Пара / время</div>${DAYS.map(d=>`<div class="day-title">${d}</div>`).join('')}${TIMES.map((time,p)=>`<div class="schedule-row"><div class="period"><b>${p+1} пара</b><small>${time}</small></div>${DAYS.map((_,day)=>{const s=data.schedule.find(x=>x.week===state.week&&x.day===day&&x.pair===p+1);return `<div class="slot">${s?`<div class="slot-card color${s.subject}"><button class="slot-main" data-open="${escapeHTML(s.id)}"><small>${escapeHTML(s.type)}</small><b>${SUBJECTS[s.subject]}</b><span>${escapeHTML(slotGroupNames(s))}</span>${s.room?`<span>ауд. ${escapeHTML(s.room)}</span>`:''}${s.sourceNote?`<small class="source-warning">⚠ ${escapeHTML(s.sourceNote)}</small>`:''}</button><div class="group-links">${slotGroupLinks(s)}</div><button class="edit-slot" aria-label="Изменить пару" data-edit-slot="${escapeHTML(s.id)}">⚙</button></div>`:`<button class="add-slot" aria-label="Добавить ${p+1} пару: ${DAYS[day]}" data-new-slot="${day},${p+1}">+</button>`}</div>`}).join('')}</div>`).join('')}</div></div><p class="muted">${data.schedule.filter(s=>s.week===state.week).length} пар · ${data.schedule.filter(s=>s.week===state.week).length*2} академических часов. Нажмите ⚙, чтобы назначить группу и аудиторию.</p>`;
@@ -317,11 +343,11 @@ function renderDeletedStudents(group){
 function removeStudent(id){
   const student=activeGroup()?.students.find(s=>s.id===id&&!s.deleted);if(!student)return;
   if(!confirm('Убрать студента «'+student.name+'» из группы? История оценок и посещаемости сохранится. Студента можно восстановить.'))return;
-  student.deleted=true;changed();render();
+  student.deleted=true;changed();renderAfterRosterChange();
 }
 function restoreStudent(id){
   const student=activeGroup()?.students.find(s=>s.id===id&&s.deleted);if(!student)return;
-  student.deleted=false;changed();render();
+  student.deleted=false;changed();renderAfterRosterChange();
 }
 let journalAutoMessage='', journalCurrentGroupIds=[], lastAutoLessonKey='';
 function refreshCurrentJournal(){
@@ -330,11 +356,14 @@ function refreshCurrentJournal(){
   if(key===lastAutoLessonKey)return false;
   selectCurrentLesson();return true;
 }
-function currentLesson(now=new Date()){
+function moscowClock(now=new Date()){
   const parts=Object.fromEntries(new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now).filter(p=>p.type!=='literal').map(p=>[p.type,p.value]));
-  const date=parts.year+'-'+parts.month+'-'+parts.day,minutes=Number(parts.hour)*60+Number(parts.minute);
+  return {date:parts.year+'-'+parts.month+'-'+parts.day,minutes:Number(parts.hour)*60+Number(parts.minute)};
+}
+function currentLesson(now=new Date()){
+  const {date,minutes}=moscowClock(now);
   const day=(new Date(date+'T12:00:00Z').getUTCDay()+6)%7;
-  const pair=TIMES.findIndex(range=>{const [start,end]=range.split('–').map(t=>{const [h,m]=t.split(':').map(Number);return h*60+m;});return minutes>=start&&minutes<end;})+1;
+  const pair=TIMES.findIndex(range=>{const [start,end]=range.split('–').map(pairMinutes);return minutes>=start&&minutes<end;})+1;
   const slot=pair?data.schedule.find(s=>s.week===weekOf(date)&&s.day===day&&s.pair===pair):null;
   return {date,pair,slot};
 }
@@ -356,14 +385,33 @@ function renderJournalContext(){
   return `<div class="journal-current" role="status"><p>${escapeHTML(journalAutoMessage)}</p><div class="actions">${journalCurrentGroupIds.length>1?journalCurrentGroupIds.map(id=>`<button type="button" data-current-group="${escapeHTML(id)}" class="${state.group===id?'primary':''}">${escapeHTML(groupName(id))}</button>`).join(''):''}<button type="button" data-action="current-lesson">Текущее занятие</button></div></div>`;
 }
 
+function renderRosterInput(){
+  return `<p class="muted">По одному ФИО на строку. Новые имена добавятся к текущему списку.</p><textarea id="roster" rows="4" placeholder="Иванов Иван Иванович&#10;Петрова Анна Сергеевна" aria-label="Список студентов"></textarea><button type="button" class="primary" data-action="add-students" ${activeGroup()?'':'disabled'}>+ Добавить в группу</button>`;
+}
+function renderRoster(group){
+  const students=activeStudents(group);
+  return students.length?`<ol class="roster">${students.map(s=>`<li><span>${escapeHTML(s.name)}</span><span class="student-actions"><button type="button" data-rename-student="${escapeHTML(s.id)}" aria-label="Изменить ФИО: ${escapeHTML(s.name)}">Изменить</button><button type="button" data-remove-student="${escapeHTML(s.id)}" class="danger" aria-label="Удалить студента: ${escapeHTML(s.name)}">Удалить</button></span></li>`).join('')}</ol>`:'<p class="muted">Список пока не добавлен.</p>';
+}
+function renderJournalRoster(){
+  const group=activeGroup();
+  if(!group)return '';
+  return `<details id="journal-roster" class="panel journal-roster" ${activeStudents(group).length?'':'open'}><summary>Управление студентами</summary>${renderRosterInput()}${renderRoster(group)}${renderDeletedStudents(group)}</details>`;
+}
+function renderAfterRosterChange(){
+  const open=$('#journal-roster')?.open;
+  const removedOpen=$('#journal-roster .removed-students')?.open;
+  render();
+  if(open)$('#journal-roster').open=true;
+  if(removedOpen&&$('#journal-roster .removed-students'))$('#journal-roster .removed-students').open=true;
+}
 function renderGroups() {
   const g=activeGroup();
-  return `<div class="filters">${groupSelect()}<label>Новая группа<input id="new-group" placeholder="Название группы"></label><button type="button" data-action="add-group">+ Создать группу</button></div><div class="actions group-tools"><button type="button" data-action="sort-groups">Отсортировать</button><button type="button" data-action="rename-group" ${g?'':'disabled'}>Изменить название</button><button type="button" data-action="delete-group" class="danger" ${g?'':'disabled'}>Удалить группу</button></div><p id="group-message" role="status" aria-live="polite"></p>${renderDeletedGroups()}<div class="two-columns"><section class="panel"><h2>Список студентов</h2><p class="muted">По одному ФИО на строку. Новые имена добавятся к текущему списку.</p><textarea id="roster" rows="9" placeholder="Иванов Иван Иванович&#10;Петрова Анна Сергеевна" aria-label="Список студентов"></textarea><button class="primary" data-action="add-students" ${g?'':'disabled'}>+ Добавить в группу</button></section><section class="panel"><h2>${escapeHTML(g?.name||'Нет групп')} <span class="count">${activeStudents(g).length}</span></h2>${activeStudents(g).length?`<ol class="roster">${activeStudents(g).map(s=>`<li><span>${escapeHTML(s.name)}</span><span class="student-actions"><button type="button" data-rename-student="${escapeHTML(s.id)}">Изменить</button><button type="button" data-remove-student="${escapeHTML(s.id)}" class="danger">Удалить</button></span></li>`).join('')}</ol>`:'<p class="muted">Список пока не добавлен.</p>'}${renderDeletedStudents(g)}</section></div>`;
+  return `<div class="filters">${groupSelect()}<label>Новая группа<input id="new-group" placeholder="Название группы"></label><button type="button" data-action="add-group">+ Создать группу</button></div><div class="actions group-tools"><button type="button" data-action="sort-groups">Отсортировать</button><button type="button" data-action="rename-group" ${g?'':'disabled'}>Изменить название</button><button type="button" data-action="delete-group" class="danger" ${g?'':'disabled'}>Удалить группу</button></div><p id="group-message" role="status" aria-live="polite"></p>${renderDeletedGroups()}<div class="two-columns"><section class="panel"><h2>Список студентов</h2>${renderRosterInput()}</section><section class="panel"><h2>${escapeHTML(g?.name||'Нет групп')} <span class="count">${activeStudents(g).length}</span></h2>${renderRoster(g)}${renderDeletedStudents(g)}</section></div>`;
 }
 function renderJournal() {
   const g=activeGroup(), l=lesson(), students=typeof journalSortedStudents==='function'?journalSortedStudents():activeStudents(g);
   const history=Object.entries(data.lessons).filter(([,x])=>!x.deleted&&x.group===state.group&&x.subject===state.subject).sort(([,a],[,b])=>b.date.localeCompare(a.date));
-  return `${renderJournalContext()}<div class="filters">${groupSelect()}${subjectSelect()}<label>Дата<input type="date" data-filter="date" value="${state.date}"></label>${selectField('Пара','pair',TIMES.map((t,i)=>[i+1,`${i+1} · ${t}`]),state.pair)}</div><div class="panel lesson-details"><label>Тема занятия<input data-lesson="topic" value="${escapeHTML(l.topic)}" placeholder="Введите тему"></label><label>Домашнее задание<input data-lesson="homework" value="${escapeHTML(l.homework)}" placeholder="Задание или комментарий"></label></div><div class="section-head"><h2>${escapeHTML(g?.name||'Выберите группу')} <span class="count">${students.length}</span></h2><div class="actions"><button data-action="all-present" ${students.length?'':'disabled'}>Все присутствуют</button><button type="button" data-action="unmarked-absent" title="Отметить отсутствующими только студентов с пустой посещаемостью">Неотмеченным — Н</button><button data-action="export-csv" ${students.length?'':'disabled'}>↓ CSV для Excel</button></div></div>${students.length?`<div class="table-wrap"><table><thead><tr><th>№</th><th>Студент</th><th>Посещаемость</th><th>Оценка</th><th>Комментарий</th></tr></thead><tbody>${students.map((s,i)=>{const m=l.marks[s.id]||{};return `<tr><td>${i+1}</td><td class="student-name">${escapeHTML(s.name)}</td><td><select data-student="${escapeHTML(s.id)}" data-mark="attendance" aria-label="Посещаемость ${escapeHTML(s.name)}">${options(ATTENDANCE,m.attendance,'Не отмечено')}</select></td><td><select data-student="${escapeHTML(s.id)}" data-mark="grade" aria-label="Оценка ${escapeHTML(s.name)}">${options(GRADES,m.grade)}</select></td><td><input data-student="${escapeHTML(s.id)}" data-mark="note" value="${escapeHTML(m.note||'')}" aria-label="Комментарий ${escapeHTML(s.name)}"></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty"><h3>В группе пока нет студентов</h3><button data-tab="Группы">Добавить студентов</button></div>'}<section class="history"><h2>История занятий</h2>${history.length?history.map(([k,l])=>`<button class="history-row" data-history="${escapeHTML(k)}"><span>${l.date} · ${l.pair} пара</span><span>${escapeHTML(l.topic||'Без темы')}</span><span>→</span></button>`).join(''):'<p class="muted">Здесь появятся заполненные занятия по выбранному предмету.</p>'}</section>`;
+  return `${renderJournalContext()}<div class="filters">${groupSelect()}${subjectSelect()}<label>Дата<input type="date" data-filter="date" value="${state.date}"></label>${selectField('Пара','pair',TIMES.map((t,i)=>[i+1,`${i+1} · ${t}`]),state.pair)}</div><div class="panel lesson-details"><label>Тема занятия<input data-lesson="topic" value="${escapeHTML(l.topic)}" placeholder="Введите тему"></label><label>Домашнее задание<input data-lesson="homework" value="${escapeHTML(l.homework)}" placeholder="Задание или комментарий"></label></div><div class="section-head"><h2>${escapeHTML(g?.name||'Выберите группу')} <span class="count">${students.length}</span></h2><div class="actions"><button data-action="all-present" ${students.length?'':'disabled'}>Все присутствуют</button><button type="button" data-action="unmarked-absent" title="Отметить отсутствующими только студентов с пустой посещаемостью">Неотмеченным — Н</button><button data-action="export-csv" ${students.length?'':'disabled'}>↓ CSV для Excel</button></div></div>${renderJournalRoster()}${students.length?`<div class="table-wrap"><table><thead><tr><th>№</th><th>Студент</th><th>Посещаемость</th><th>Оценка</th><th>Комментарий</th></tr></thead><tbody>${students.map((s,i)=>{const m=l.marks[s.id]||{};return `<tr><td>${i+1}</td><td class="student-name">${escapeHTML(s.name)}</td><td><select data-student="${escapeHTML(s.id)}" data-mark="attendance" aria-label="Посещаемость ${escapeHTML(s.name)}">${options(ATTENDANCE,m.attendance,'Не отмечено')}</select></td><td><select data-student="${escapeHTML(s.id)}" data-mark="grade" aria-label="Оценка ${escapeHTML(s.name)}">${options(GRADES,m.grade)}</select></td><td><input data-student="${escapeHTML(s.id)}" data-mark="note" value="${escapeHTML(m.note||'')}" aria-label="Комментарий ${escapeHTML(s.name)}"></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty"><h3>В группе пока нет студентов</h3><p>Воспользуйтесь формой «Управление студентами» выше.</p></div>'}<section class="history"><h2>История занятий</h2>${history.length?history.map(([k,l])=>`<button class="history-row" data-history="${escapeHTML(k)}"><span>${l.date} · ${l.pair} пара</span><span>${escapeHTML(l.topic||'Без темы')}</span><span>→</span></button>`).join(''):'<p class="muted">Здесь появятся заполненные занятия по выбранному предмету.</p>'}</section>`;
 }
 function renderExams() {
   const exam=data.exams.find(e=>e.id===state.examId);
@@ -421,7 +469,7 @@ const actions={
     const g={id:uid(),name,students:[]};data.groups.push(g);sortGroups();state.group=g.id;changed();render();
     $('#group-message').textContent='Группа «'+name+'» создана. Теперь добавьте студентов.';
   },
-  'add-students':()=>{const g=activeGroup();if(!g)return;const names=[...new Set($('#roster').value.split('\n').map(s=>s.trim()).filter(Boolean))];if(!names.length)return;for(const name of names)if(!g.students.some(s=>s.name===name))g.students.push({id:uid(),name});else {const previous=g.students.find(s=>s.name===name);if(previous)previous.deleted=false;}changed();render();},
+  'add-students':()=>{const g=activeGroup();if(!g)return;const names=[...new Set($('#roster').value.split('\n').map(s=>s.trim()).filter(Boolean))];if(!names.length)return;for(const name of names)if(!g.students.some(s=>s.name===name))g.students.push({id:uid(),name});else {const previous=g.students.find(s=>s.name===name);if(previous)previous.deleted=false;}changed();renderAfterRosterChange();},
   'all-present':()=>{const l=lesson(true);for(const s of activeStudents())l.marks[s.id]={...(l.marks[s.id]||{grade:'',note:''}),attendance:'Присутствует'};changed();render();},
   'unmarked-absent':()=>{markUnmarkedAbsent();render();},
   'export-csv':()=>{const l=lesson();csv('Журнал.csv',[['Студент','Дата','Предмет','Пара','Посещаемость','Оценка','Комментарий'],...(activeStudents()).map(s=>[s.name,state.date,SUBJECTS[state.subject],state.pair,l.marks[s.id]?.attendance||'',l.marks[s.id]?.grade||'',l.marks[s.id]?.note||''])]);},
@@ -444,7 +492,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.removeStudent){removeStudent(b.dataset.removeStudent);return;}
   if(b.dataset.restoreStudent){restoreStudent(b.dataset.restoreStudent);return;}
   if(b.dataset.currentGroup&&journalCurrentGroupIds.includes(b.dataset.currentGroup)){state.group=b.dataset.currentGroup;render();return;}
-  if(b.dataset.renameStudent) {const s=activeGroup()?.students.find(x=>x.id===b.dataset.renameStudent);if(!s)return;const name=prompt('ФИО студента',s.name)?.trim();if(name){s.name=name;changed();render();}}
+  if(b.dataset.renameStudent) {const s=activeGroup()?.students.find(x=>x.id===b.dataset.renameStudent&&!x.deleted);if(!s)return;const name=prompt('ФИО студента',s.name)?.trim();if(name&&name!==s.name){s.name=name;changed();renderAfterRosterChange();}}
   if(b.dataset.history) {const l=data.lessons[b.dataset.history];if(l&&!l.deleted){state.date=l.date;state.pair=l.pair;state.journalMode='single';journalAutoMessage='';journalCurrentGroupIds=[];render();}}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='new-group'){e.preventDefault();actions['add-group']();}});
