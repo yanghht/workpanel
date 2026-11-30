@@ -1,1 +1,20 @@
 .hours-pair{flex-direction:row;min-width:0;font-size:16px;color:var(--ink);padding:8px 14px}.hours-pair input{flex:0 0 22px;margin:0;padding:0}.hours-toolbar label,.hours-summary label{font-size:14px}.hours-toolbar select,.hours-summary select{font-size:16px}.hours-modal .muted{font-size:14px;line-height:1.45}.hours-modal h2{font-size:18px}
+
+.hours-toolbar { gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+.hours-toolbar label { flex:1 1 130px; min-width:0; max-width:240px; }
+.hours-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:0 0 16px; max-width:640px; }
+.hours-summary > div { padding:12px; min-width:0; }
+.hours-summary > div > span { overflow-wrap:anywhere; }
+.hours-summary > progress { width:100%; grid-column:1 / -1; accent-color:var(--blue); }
+.hours-month-view { max-width:640px; }
+.hours-month-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; }
+.hours-month-heading h2 { margin:0; }
+.hours-month-heading button { min-height:36px; }
+.hours-month-heading [data-hours-month] { min-width:36px; font-size:19px; padding:2px 8px; }
+.hours-calendar-help { margin:10px 0 0; font-size:12px; }
+@media(max-width:480px) {
+  .hours-summary { gap:6px; }
+  .hours-summary > div { padding:8px; }
+  .hours-summary > div > span { font-size:11px; }
+  .hours-summary strong { font-size:20px; }
+}
