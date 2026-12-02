@@ -1,0 +1,68 @@
+.app-settings {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  z-index: 20;
+}
+
+.app-settings-trigger {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #dfe3e8;
+  border-radius: 50%;
+  color: #616871;
+  background: #fff;
+  box-shadow: 0 3px 12px #25354c24;
+  cursor: pointer;
+  list-style: none;
+}
+
+.app-settings-trigger::-webkit-details-marker { display: none; }
+.app-settings-trigger:hover,
+.app-settings[open] .app-settings-trigger { background: #f4f5f7; }
+
+@media (min-width: 701px) {
+  .shell main > header { padding-right: 76px; }
+  .page:has([data-journal-view="table"][aria-pressed="true"]) .heading { padding-right: 48px; }
+}
+
+.app-settings:not([open]) .app-settings-panel { display: none; }
+
+.app-settings-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: min(390px, calc(100vw - 32px - env(safe-area-inset-right)));
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 12px 30px #1c36532b;
+  overflow: hidden;
+  animation: settings-slide-in 160ms ease-out;
+}
+
+body .app-settings-panel .cloud-bar,
+body .app-settings-panel .offline-bar {
+  flex-direction: row;
+  justify-content: flex-start;
+  font-size: 14px;
+  padding: 12px 14px;
+}
+
+body .app-settings-panel button { font-size: 13px; }
+.app-settings-panel .cloud-bar { border-bottom: 0; }
+
+@keyframes settings-slide-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-settings-panel { animation: none; }
+}
+
+@media print {
+  .app-settings { display: none; }
+}

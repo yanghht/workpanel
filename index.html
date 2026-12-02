@@ -11,7 +11,7 @@
   <title>Мой журнал — кабинет преподавателя</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="hours-layout.css">
-  <link rel="stylesheet" href="app-settings.css">
+  <link rel="stylesheet" href="floating-settings.css">
   <script src="app.js" defer></script>
   <script src="journal-table.js" defer></script>
   <script src="ktp.js" defer></script>
@@ -23,7 +23,12 @@
 </head>
 <body>
   <details class="app-settings">
-    <summary class="app-settings-trigger" aria-label="Настройки" aria-controls="app-settings-panel"><span aria-hidden="true">⚙</span></summary>
+    <summary class="app-settings-trigger" aria-label="Настройки" aria-controls="app-settings-panel">
+      <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path fill="#f1f2f4" d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.51a2 2 0 0 1 1-1.73l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z"/>
+        <circle cx="12" cy="12" r="3" fill="#fff"/>
+      </svg>
+    </summary>
     <div class="app-settings-panel" id="app-settings-panel" aria-label="Синхронизация и обновления">
       <div class="offline-bar"><span id="offline-status" role="status" aria-live="polite">Проверяем готовность к работе без интернета…</span><button id="app-refresh" type="button">↻ Обновить</button><button id="offline-update" type="button" hidden>Обновить приложение</button></div>
       <div class="cloud-bar"><span id="cloud-status" role="status" aria-live="polite">Синхронизация не подключена</span><button type="button" data-cloud="open">Аккаунт и синхронизация</button></div>
