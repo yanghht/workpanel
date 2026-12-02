@@ -1,10 +1,10 @@
 'use strict';
 // Increase VERSION whenever any app file changes. Each version installs atomically.
-const VERSION = '2026-11-30-hours-month-1';
+const VERSION = '2026-12-02-settings-1';
 const BASE = new URL('./', self.location.href);
 const PREFIX = 'teacher-offline-' + encodeURIComponent(BASE.pathname) + '-';
 const CACHE = PREFIX + VERSION;
-const SHELL = ['index.html','style.css','hours-layout.css','app.js','journal-table.js','ktp.js','hours.js','merge.js','cloud-config.js','sync.js','offline.js','manifest.webmanifest','icon-192.png','icon-512.png'];
+const SHELL = ['index.html','style.css','app-settings.css','hours-layout.css','app.js','journal-table.js','ktp.js','hours.js','merge.js','cloud-config.js','sync.js','offline.js','manifest.webmanifest','icon-192.png','icon-512.png'];
 const urls = SHELL.map(file => new URL(file, BASE).href);
 self.addEventListener('install', event => {
   event.waitUntil((async () => {

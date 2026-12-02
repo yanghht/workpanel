@@ -11,6 +11,7 @@
   <title>Мой журнал — кабинет преподавателя</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="hours-layout.css">
+  <link rel="stylesheet" href="app-settings.css">
   <script src="app.js" defer></script>
   <script src="journal-table.js" defer></script>
   <script src="ktp.js" defer></script>
@@ -21,8 +22,13 @@
   <script src="offline.js" defer></script>
 </head>
 <body>
-  <div class="offline-bar"><span id="offline-status" role="status" aria-live="polite">Проверяем готовность к работе без интернета…</span><button id="app-refresh" type="button">↻ Обновить</button><button id="offline-update" type="button" hidden>Обновить приложение</button></div>
-  <div class="cloud-bar"><span id="cloud-status" role="status" aria-live="polite">Синхронизация не подключена</span><button type="button" data-cloud="open">Аккаунт и синхронизация</button></div>
+  <details class="app-settings">
+    <summary class="app-settings-trigger" aria-label="Настройки" aria-controls="app-settings-panel"><span aria-hidden="true">⚙</span></summary>
+    <div class="app-settings-panel" id="app-settings-panel" aria-label="Синхронизация и обновления">
+      <div class="offline-bar"><span id="offline-status" role="status" aria-live="polite">Проверяем готовность к работе без интернета…</span><button id="app-refresh" type="button">↻ Обновить</button><button id="offline-update" type="button" hidden>Обновить приложение</button></div>
+      <div class="cloud-bar"><span id="cloud-status" role="status" aria-live="polite">Синхронизация не подключена</span><button type="button" data-cloud="open">Аккаунт и синхронизация</button></div>
+    </div>
+  </details>
   <div id="app"></div>
   <dialog id="slot-dialog" class="modal">
     <form id="slot-form">
