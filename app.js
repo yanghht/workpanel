@@ -104,6 +104,7 @@ function seed() {
 const isObject = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 const isString = x => typeof x === 'string';
 const isDate = x => isString(x) && /^\d{4}-\d{2}-\d{2}$/.test(x) && Number.isFinite(Date.parse(x)) && new Date(x+'T12:00:00Z').toISOString().slice(0,10)===x;
+const NOTE_STATUSES={waiting:'В ожидании',done:'Готово',unfinished:'Не готово'};
 function validData(d) {
   const subject = x => Number.isInteger(x) && x>=0 && x<4;
   const pair = x => Number.isInteger(x) && x>=1 && x<=7;
@@ -111,6 +112,7 @@ function validData(d) {
     && Array.isArray(d.schedule) && d.schedule.every(s => isObject(s) && isString(s.id) && [1,2].includes(s.week) && Number.isInteger(s.day) && s.day>=0 && s.day<=5 && pair(s.pair) && subject(s.subject) && isString(s.type) && isString(s.group) && (s.groups===undefined || (Array.isArray(s.groups)&&s.groups.every(isString))) && isString(s.room))
     && isObject(d.lessons) && Object.values(d.lessons).every(l => isObject(l) && (l.deleted===undefined||typeof l.deleted==='boolean') && isString(l.group) && isDate(l.date) && pair(l.pair) && subject(l.subject) && isString(l.topic) && isString(l.homework) && isObject(l.marks) && Object.values(l.marks).every(m => isObject(m) && ATTENDANCE.includes(m.attendance) && GRADES.includes(m.grade) && isString(m.note)))
     && (d.ktp===undefined || (Array.isArray(d.ktp)&&d.ktp.every(r=>isObject(r)&&isString(r.id)&&isString(r.group)&&subject(r.subject)&&['Практика','Лекция'].includes(r.type)&&isDate(r.date)&&isString(r.number)&&isString(r.topic)&&isString(r.notes)&&(r.deleted===undefined||typeof r.deleted==='boolean')&&(r.sourceLesson===undefined||isString(r.sourceLesson)))))
+    && (d.notes===undefined || (Array.isArray(d.notes) && d.notes.every(n=>isObject(n)&&isString(n.id)&&isString(n.text)&&Object.hasOwn(NOTE_STATUSES,n.status))))
     && (d.hours===undefined || (isObject(d.hours)&&isObject(d.hours.days)&&isObject(d.hours.rates)&&Object.entries(d.hours.days).every(([date,pairs])=>isDate(date)&&isObject(pairs)&&Object.entries(pairs).every(([p,on])=>/^[1-7]$/.test(p)&&typeof on==='boolean'))&&Object.entries(d.hours.rates).every(([year,rate])=>/^\d{4}$/.test(year)&&[1,1.25,1.5,1.75,2].includes(rate))))
     && Array.isArray(d.exams) && d.exams.every(e => isObject(e) && isString(e.id) && isString(e.group) && subject(e.subject) && isDate(e.date) && isString(e.type) && isObject(e.results) && Object.values(e.results).every(x => RESULTS.includes(x)));
 }
@@ -134,7 +136,7 @@ try{savedView=JSON.parse(localStorage.getItem(VIEW_KEY)||'null');}catch{}
 function restoreView(view){
   if(!isObject(view)||!isObject(view.state))return;
   const v=view.state;
-  if(['Сегодня','Расписание','Журнал','Группы','Аттестация','Сводка','КТП','Калькулятор часов','Дела'].includes(v.tab))state.tab=v.tab==='Дела'?'КТП':v.tab;
+  if(['Сегодня','Расписание','Журнал','Группы','Аттестация','Сводка','КТП','Калькулятор часов','Заметки','Дела'].includes(v.tab))state.tab=v.tab==='Дела'?'КТП':v.tab;
   if(data.groups.some(g=>g.id===v.group))state.group=v.group;
   if(Number.isInteger(v.subject)&&v.subject>=0&&v.subject<SUBJECTS.length)state.subject=v.subject;
   if(Number.isInteger(v.pair)&&v.pair>=1&&v.pair<=TIMES.length)state.pair=v.pair;
@@ -278,9 +280,9 @@ function render() {
   if(!activeGroup())state.group=activeGroups()[0]?.id||'';
   if(state.examId&&!data.exams.some(e=>e.id===state.examId&&activeGroups().some(g=>g.id===e.group)))state.examId='';
   const keptAreas=renderedViewKey===viewContext()&&typeof document.querySelectorAll==='function'?[...document.querySelectorAll('.schedule-scroll,.table-wrap')].map(el=>({x:el.scrollLeft||0,y:el.scrollTop||0})):null;
-  const titles={'Сегодня':'Ваш учебный день','Расписание':'Расписание занятий','Журнал':'Электронный журнал','Группы':'Учебные группы','Аттестация':'Зачёты и экзамены','Сводка':'Успеваемость и посещаемость','Калькулятор часов':'Калькулятор часов','КТП':'Календарно-тематический план'};
-  const subtitles={'Сегодня':'Пары, студенты и важные дела — в одном месте.','Расписание':'Две недели из вашего расписания. Нажмите на пару для перехода в журнал.','Журнал':'Посещаемость, оценки и содержание каждого занятия.','Группы':'Добавляйте студентов списком, по одному ФИО на строку.','Аттестация':'Отдельные ведомости и результаты студентов.','Сводка':'Оценки и пропуски по группе, предмету и периоду.','Калькулятор часов':'Отмечайте пары и следите за выполнением годовой нагрузки.','КТП':'Предметы, группы и история пройденных лекций и практик.'};
-  $('#app').innerHTML=`<div class="shell"><aside><div class="brand"><span>▤</span><div>Мой журнал<small>Кабинет преподавателя</small></div></div><nav>${['Сегодня','Расписание','Журнал','Группы','Аттестация','Сводка','КТП','Калькулятор часов'].map((t,i)=>`<button data-tab="${t}" class="${state.tab===t?'selected':''}"><span aria-hidden="true">${['◷','▦','▤','♙','✓','▥','☑','◴'][i]}</span>${t}</button>`).join('')}</nav><div class="sidebar-bottom"><span class="avatar">ЯГ</span><div>Гаркушин Я.В.<small>Локальная версия</small></div></div></aside><main><header><div class="crumb">Кабинет преподавателя <span>/ ${state.tab}</span></div><span>Хранение в этом браузере</span></header><div class="page"><div class="heading"><div><p class="eyebrow">2026 / 2027 УЧЕБНЫЙ ГОД</p><h1>${titles[state.tab]}</h1><p class="muted">${subtitles[state.tab]}</p></div><div class="actions"><button id="save-button" class="primary" data-action="save">Сохранить</button><button data-action="print">Печать</button></div></div><div id="save-status" class="save-status" role="status"></div>${loadError?`<div class="error" role="alert">${escapeHTML(loadError)}</div>`:''}<div class="workspace">${renderContent()}</div><footer><span>Изменения записываются на устройство кнопкой «Сохранить». Общую базу можно подключить кнопкой «Аккаунт и синхронизация».</span><div class="actions"><button data-action="backup">↓ Резервная копия</button><button data-action="restore">↑ Восстановить</button></div></footer></div></main></div>`;
+  const titles={'Заметки':'Заметки','Сегодня':'Ваш учебный день','Расписание':'Расписание занятий','Журнал':'Электронный журнал','Группы':'Учебные группы','Аттестация':'Зачёты и экзамены','Сводка':'Успеваемость и посещаемость','Калькулятор часов':'Калькулятор часов','КТП':'Календарно-тематический план'};
+  const subtitles={'Заметки':'Добавляйте заметки и обновляйте их статус.','Сегодня':'Пары, студенты и важные дела — в одном месте.','Расписание':'Две недели из вашего расписания. Нажмите на пару для перехода в журнал.','Журнал':'Посещаемость, оценки и содержание каждого занятия.','Группы':'Добавляйте студентов списком, по одному ФИО на строку.','Аттестация':'Отдельные ведомости и результаты студентов.','Сводка':'Оценки и пропуски по группе, предмету и периоду.','Калькулятор часов':'Отмечайте пары и следите за выполнением годовой нагрузки.','КТП':'Предметы, группы и история пройденных лекций и практик.'};
+  $('#app').innerHTML=`<div class="shell"><aside><div class="brand"><span>▤</span><div>Мой журнал<small>Кабинет преподавателя</small></div></div><nav>${['Сегодня','Расписание','Журнал','Группы','Аттестация','Сводка','КТП','Калькулятор часов','Заметки'].map((t,i)=>`<button data-tab="${t}" class="${state.tab===t?'selected':''}"><span aria-hidden="true">${['◷','▦','▤','♙','✓','▥','☑','◴','✎'][i]}</span>${t}</button>`).join('')}</nav><div class="sidebar-bottom"><span class="avatar">ЯГ</span><div>Гаркушин Я.В.<small>Локальная версия</small></div></div></aside><main><header><div class="crumb">Кабинет преподавателя <span>/ ${state.tab}</span></div><span>Хранение в этом браузере</span></header><div class="page"><div class="heading"><div><p class="eyebrow">2026 / 2027 УЧЕБНЫЙ ГОД</p><h1>${titles[state.tab]}</h1><p class="muted">${subtitles[state.tab]}</p></div><div class="actions"><button id="save-button" class="primary" data-action="save">Сохранить</button><button data-action="print">Печать</button></div></div><div id="save-status" class="save-status" role="status"></div>${loadError?`<div class="error" role="alert">${escapeHTML(loadError)}</div>`:''}<div class="workspace">${renderContent()}</div><footer><span>Изменения записываются на устройство кнопкой «Сохранить». Общую базу можно подключить кнопкой «Аккаунт и синхронизация».</span><div class="actions"><button data-action="backup">↓ Резервная копия</button><button data-action="restore">↑ Восстановить</button></div></footer></div></main></div>`;
   updateStatus();
   finishViewRender(keptAreas);
 }
@@ -288,6 +290,7 @@ function renderContent() {
   if(state.tab==='Сводка') return renderSummary();
   if(state.tab==='Калькулятор часов') return typeof renderHours==='function'?renderHours():'<p>Открываем календарь…</p>';
   if(state.tab==='КТП') return typeof renderKtp==='function'?renderKtp():'<p>Открываем КТП…</p>';
+  if(state.tab==='Заметки') return renderNotes();
   if(state.tab==='Сегодня') return renderToday();
   if(state.tab==='Расписание') return renderSchedule();
   if(state.tab==='Группы') return renderGroups();
@@ -404,6 +407,29 @@ function renderAfterRosterChange(){
   if(open)$('#journal-roster').open=true;
   if(removedOpen&&$('#journal-roster .removed-students'))$('#journal-roster .removed-students').open=true;
 }
+function noteStatusOptions(selected){
+  return Object.entries(NOTE_STATUSES).map(([value,label])=>
+    `<option value="${value}" ${selected===value?'selected':''}>${label}</option>`
+  ).join('');
+}
+
+function renderNotes(){
+  const notes=[...(data.notes||[])].reverse();
+  return `<form id="notes-form" class="panel notes-form">
+    <label>Текст заметки<textarea name="text" rows="3" maxlength="4000" required></textarea></label>
+    <div class="notes-controls">
+      <label>Статус<select name="status">${noteStatusOptions('waiting')}</select></label>
+      <button type="submit" class="primary">Добавить заметку</button>
+    </div>
+  </form>
+  <section class="notes-list" aria-label="Список заметок">
+    ${notes.length?notes.map(note=>`<article class="panel note-entry">
+      <p>${escapeHTML(note.text)}</p>
+      <label>Статус<select data-note-status="${escapeHTML(note.id)}" aria-label="Статус заметки: ${escapeHTML(note.text.slice(0,80))}">${noteStatusOptions(note.status)}</select></label>
+    </article>`).join(''):'<p class="muted">Заметок пока нет.</p>'}
+  </section>`;
+}
+
 function renderGroups() {
   const g=activeGroup();
   return `<div class="filters">${groupSelect()}<label>Новая группа<input id="new-group" placeholder="Название группы"></label><button type="button" data-action="add-group">+ Создать группу</button></div><div class="actions group-tools"><button type="button" data-action="sort-groups">Отсортировать</button><button type="button" data-action="rename-group" ${g?'':'disabled'}>Изменить название</button><button type="button" data-action="delete-group" class="danger" ${g?'':'disabled'}>Удалить группу</button></div><p id="group-message" role="status" aria-live="polite"></p>${renderDeletedGroups()}<div class="two-columns"><section class="panel"><h2>Список студентов</h2>${renderRosterInput()}</section><section class="panel"><h2>${escapeHTML(g?.name||'Нет групп')} <span class="count">${activeStudents(g).length}</span></h2>${renderRoster(g)}${renderDeletedStudents(g)}</section></div>`;
@@ -496,8 +522,27 @@ document.addEventListener('click',e=>{
   if(b.dataset.history) {const l=data.lessons[b.dataset.history];if(l&&!l.deleted){state.date=l.date;state.pair=l.pair;state.journalMode='single';journalAutoMessage='';journalCurrentGroupIds=[];render();}}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='new-group'){e.preventDefault();actions['add-group']();}});
+document.addEventListener('submit',e=>{
+  if(e.target.id!=='notes-form')return;
+  e.preventDefault();
+  const fields=e.target.elements;
+  const text=fields.namedItem('text').value.trim();
+  const status=fields.namedItem('status').value;
+  if(!text){fields.namedItem('text').focus();return;}
+  if(!Object.hasOwn(NOTE_STATUSES,status))return;
+  data.notes ||= [];
+  data.notes.push({id:uid(),text,status});
+  changed();
+  render();
+  $('#notes-form textarea').focus();
+});
 document.addEventListener('change',e=>{
   const el=e.target;
+  if(el.dataset.noteStatus&&Object.hasOwn(NOTE_STATUSES,el.value)){
+    const note=data.notes?.find(n=>n.id===el.dataset.noteStatus);
+    if(note&&note.status!==el.value){note.status=el.value;changed();}
+  }
+
   if(el.dataset.filter){const f=el.dataset.filter;if(['date','from','to'].includes(f)&&!isDate(el.value))return;state[f]=['subject','pair'].includes(f)?Number(el.value):el.value;if(f==='group'){selectGroupSubject();state.examId='';}if(state.tab==='Журнал'){journalAutoMessage='';journalCurrentGroupIds=[];}render();}
   if(el.dataset.mark&&el.tagName==='SELECT') updateMark(el);
   if(el.dataset.result){const exam=data.exams.find(x=>x.id===state.examId);if(exam){exam.results[el.dataset.result]=el.value;changed();}}

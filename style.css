@@ -32,3 +32,12 @@ dialog.modal{border:1px solid #dce2e9;box-shadow:0 20px 100px #14223630}dialog::
 .journal-roster summary { cursor:pointer; font-weight:600; }
 .journal-roster .roster { max-height:24rem; overflow:auto; }
 @media print { .journal-roster { display:none; } }
+
+.notes-form,.notes-list { max-width:720px; }
+.notes-form textarea { margin:6px 0 12px; }
+.notes-controls { display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px; }
+.notes-list { display:grid; gap:12px; margin-top:16px; }
+.note-entry { display:flex; flex-wrap:wrap; gap:12px 24px; align-items:flex-start; justify-content:space-between; }
+.note-entry p { flex:1 1 240px; min-width:0; margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.note-entry select { min-width:130px; }
+@media print { .notes-form { display:none; } .note-entry { break-inside:avoid; } }
