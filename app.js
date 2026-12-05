@@ -108,7 +108,7 @@ const NOTE_STATUSES={waiting:'В ожидании',done:'Готово',unfinishe
 function validData(d) {
   const subject = x => Number.isInteger(x) && x>=0 && x<4;
   const pair = x => Number.isInteger(x) && x>=1 && x<=7;
-  return isObject(d) && (d.settings===undefined || (isObject(d.settings) && isDate(d.settings.anchor) && new Date(d.settings.anchor+'T12:00:00Z').getUTCDay()===1)) && (d.tasks===undefined || (Array.isArray(d.tasks) && d.tasks.every(t=>isObject(t)&&isString(t.id)&&isString(t.text)&&isDate(t.date)&&typeof t.done==='boolean'))) && Array.isArray(d.groups) && d.groups.every(g => isObject(g) && isString(g.id) && isString(g.name) && (g.deleted===undefined||typeof g.deleted==='boolean') && Array.isArray(g.students) && g.students.every(s => isObject(s) && isString(s.id) && isString(s.name) && (s.deleted===undefined||typeof s.deleted==='boolean')))
+  return isObject(d) && (d.settings===undefined || (isObject(d.settings) && isDate(d.settings.anchor) && new Date(d.settings.anchor+'T12:00:00Z').getUTCDay()===1)) && (d.tasks===undefined || (Array.isArray(d.tasks) && d.tasks.every(t=>isObject(t)&&isString(t.id)&&isString(t.text)&&isDate(t.date)&&typeof t.done==='boolean'))) && Array.isArray(d.groups) && d.groups.every(g => isObject(g) && isString(g.id) && isString(g.name) && (g.deleted===undefined||typeof g.deleted==='boolean') && Array.isArray(g.students) && g.students.every(s => isObject(s) && isString(s.id) && isString(s.name) && (s.tags===undefined || (Array.isArray(s.tags) && s.tags.every(isString))) && (s.deleted===undefined||typeof s.deleted==='boolean')))
     && Array.isArray(d.schedule) && d.schedule.every(s => isObject(s) && isString(s.id) && [1,2].includes(s.week) && Number.isInteger(s.day) && s.day>=0 && s.day<=5 && pair(s.pair) && subject(s.subject) && isString(s.type) && isString(s.group) && (s.groups===undefined || (Array.isArray(s.groups)&&s.groups.every(isString))) && isString(s.room))
     && isObject(d.lessons) && Object.values(d.lessons).every(l => isObject(l) && (l.deleted===undefined||typeof l.deleted==='boolean') && isString(l.group) && isDate(l.date) && pair(l.pair) && subject(l.subject) && isString(l.topic) && isString(l.homework) && isObject(l.marks) && Object.values(l.marks).every(m => isObject(m) && ATTENDANCE.includes(m.attendance) && GRADES.includes(m.grade) && isString(m.note)))
     && (d.ktp===undefined || (Array.isArray(d.ktp)&&d.ktp.every(r=>isObject(r)&&isString(r.id)&&isString(r.group)&&subject(r.subject)&&['Практика','Лекция'].includes(r.type)&&isDate(r.date)&&isString(r.number)&&isString(r.topic)&&isString(r.notes)&&(r.deleted===undefined||typeof r.deleted==='boolean')&&(r.sourceLesson===undefined||isString(r.sourceLesson)))))
@@ -341,7 +341,7 @@ function restoreGroup(id){
 
 function renderDeletedStudents(group){
   const removed=(group?.students||[]).filter(s=>s.deleted);
-  return removed.length?`<details class="removed-students"><summary>Удалённые студенты · ${removed.length}</summary><p class="muted">Оценки и посещаемость сохранены. Для возврата нажмите «Восстановить».</p>${removed.map(s=>`<div class="deleted-group"><span>${escapeHTML(s.name)}</span><button type="button" data-restore-student="${escapeHTML(s.id)}">Восстановить</button></div>`).join('')}</details>`:'';
+  return removed.length?`<details class="removed-students"><summary>Удалённые студенты · ${removed.length}</summary><p class="muted">Оценки и посещаемость сохранены. Для возврата нажмите «Восстановить».</p>${removed.map(s=>`<div class="deleted-group"><span>${renderStudentName(s)}</span><button type="button" data-restore-student="${escapeHTML(s.id)}">Восстановить</button></div>`).join('')}</details>`:'';
 }
 function removeStudent(id){
   const student=activeGroup()?.students.find(s=>s.id===id&&!s.deleted);if(!student)return;
@@ -354,7 +354,7 @@ function restoreStudent(id){
 }
 let journalAutoMessage='', journalCurrentGroupIds=[], lastAutoLessonKey='';
 function refreshCurrentJournal(){
-  if(state.tab!=='Журнал'||dirty||$('#slot-dialog')?.open||$('#cloud-dialog')?.open||$('#journal-cell-dialog')?.open||$('#journal-lesson-dialog')?.open||$('#journal-delete-dialog')?.open||$('#ktp-dialog')?.open||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName))return false;
+  if(state.tab!=='Журнал'||dirty||$('#slot-dialog')?.open||$('#cloud-dialog')?.open||$('#journal-cell-dialog')?.open||$('#journal-lesson-dialog')?.open||$('#journal-delete-dialog')?.open||$('#ktp-dialog')?.open||$('#student-tags-dialog')?.open||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName))return false;
   const current=currentLesson(),key=[current.date,current.pair,current.slot?.id||''].join('|');
   if(key===lastAutoLessonKey)return false;
   selectCurrentLesson();return true;
@@ -391,9 +391,19 @@ function renderJournalContext(){
 function renderRosterInput(){
   return `<p class="muted">По одному ФИО на строку. Новые имена добавятся к текущему списку.</p><textarea id="roster" rows="4" placeholder="Иванов Иван Иванович&#10;Петрова Анна Сергеевна" aria-label="Список студентов"></textarea><button type="button" class="primary" data-action="add-students" ${activeGroup()?'':'disabled'}>+ Добавить в группу</button>`;
 }
+function renderStudentName(student,editable=false){
+  const tags=student.tags||[];
+  const tag=label=>`<span class="student-tag">${escapeHTML(label)}</span>`;
+  return `${escapeHTML(student.name)}${tags.length||editable?`<span class="student-tags">
+    ${tags.length?tag(tags[0]):''}
+    ${tags.length>1?`<details class="student-tags-more"><summary aria-label="Ещё пометки: ${tags.length-1}">+${tags.length-1}</summary>${tags.slice(1).map(tag).join('')}</details>`:''}
+    ${editable?`<button type="button" class="student-tags-edit" data-edit-student-tags="${escapeHTML(student.id)}" aria-label="Пометки: ${escapeHTML(student.name)}">Пометки</button>`:''}
+  </span>`:''}`;
+}
+
 function renderRoster(group){
   const students=activeStudents(group);
-  return students.length?`<ol class="roster">${students.map(s=>`<li><span>${escapeHTML(s.name)}</span><span class="student-actions"><button type="button" data-rename-student="${escapeHTML(s.id)}" aria-label="Изменить ФИО: ${escapeHTML(s.name)}">Изменить</button><button type="button" data-remove-student="${escapeHTML(s.id)}" class="danger" aria-label="Удалить студента: ${escapeHTML(s.name)}">Удалить</button></span></li>`).join('')}</ol>`:'<p class="muted">Список пока не добавлен.</p>';
+  return students.length?`<ol class="roster">${students.map(s=>`<li><span>${renderStudentName(s,true)}</span><span class="student-actions"><button type="button" data-rename-student="${escapeHTML(s.id)}" aria-label="Изменить ФИО: ${escapeHTML(s.name)}">Изменить</button><button type="button" data-remove-student="${escapeHTML(s.id)}" class="danger" aria-label="Удалить студента: ${escapeHTML(s.name)}">Удалить</button></span></li>`).join('')}</ol>`:'<p class="muted">Список пока не добавлен.</p>';
 }
 function renderJournalRoster(){
   const group=activeGroup();
@@ -437,11 +447,11 @@ function renderGroups() {
 function renderJournal() {
   const g=activeGroup(), l=lesson(), students=typeof journalSortedStudents==='function'?journalSortedStudents():activeStudents(g);
   const history=Object.entries(data.lessons).filter(([,x])=>!x.deleted&&x.group===state.group&&x.subject===state.subject).sort(([,a],[,b])=>b.date.localeCompare(a.date));
-  return `${renderJournalContext()}<div class="filters">${groupSelect()}${subjectSelect()}<label>Дата<input type="date" data-filter="date" value="${state.date}"></label>${selectField('Пара','pair',TIMES.map((t,i)=>[i+1,`${i+1} · ${t}`]),state.pair)}</div><div class="panel lesson-details"><label>Тема занятия<input data-lesson="topic" value="${escapeHTML(l.topic)}" placeholder="Введите тему"></label><label>Домашнее задание<input data-lesson="homework" value="${escapeHTML(l.homework)}" placeholder="Задание или комментарий"></label></div><div class="section-head"><h2>${escapeHTML(g?.name||'Выберите группу')} <span class="count">${students.length}</span></h2><div class="actions"><button data-action="all-present" ${students.length?'':'disabled'}>Все присутствуют</button><button type="button" data-action="unmarked-absent" title="Отметить отсутствующими только студентов с пустой посещаемостью">Неотмеченным — Н</button><button data-action="export-csv" ${students.length?'':'disabled'}>↓ CSV для Excel</button></div></div>${renderJournalRoster()}${students.length?`<div class="table-wrap"><table><thead><tr><th>№</th><th>Студент</th><th>Посещаемость</th><th>Оценка</th><th>Комментарий</th></tr></thead><tbody>${students.map((s,i)=>{const m=l.marks[s.id]||{};return `<tr><td>${i+1}</td><td class="student-name">${escapeHTML(s.name)}</td><td><select data-student="${escapeHTML(s.id)}" data-mark="attendance" aria-label="Посещаемость ${escapeHTML(s.name)}">${options(ATTENDANCE,m.attendance,'Не отмечено')}</select></td><td><select data-student="${escapeHTML(s.id)}" data-mark="grade" aria-label="Оценка ${escapeHTML(s.name)}">${options(GRADES,m.grade)}</select></td><td><input data-student="${escapeHTML(s.id)}" data-mark="note" value="${escapeHTML(m.note||'')}" aria-label="Комментарий ${escapeHTML(s.name)}"></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty"><h3>В группе пока нет студентов</h3><p>Воспользуйтесь формой «Управление студентами» выше.</p></div>'}<section class="history"><h2>История занятий</h2>${history.length?history.map(([k,l])=>`<button class="history-row" data-history="${escapeHTML(k)}"><span>${l.date} · ${l.pair} пара</span><span>${escapeHTML(l.topic||'Без темы')}</span><span>→</span></button>`).join(''):'<p class="muted">Здесь появятся заполненные занятия по выбранному предмету.</p>'}</section>`;
+  return `${renderJournalContext()}<div class="filters">${groupSelect()}${subjectSelect()}<label>Дата<input type="date" data-filter="date" value="${state.date}"></label>${selectField('Пара','pair',TIMES.map((t,i)=>[i+1,`${i+1} · ${t}`]),state.pair)}</div><div class="panel lesson-details"><label>Тема занятия<input data-lesson="topic" value="${escapeHTML(l.topic)}" placeholder="Введите тему"></label><label>Домашнее задание<input data-lesson="homework" value="${escapeHTML(l.homework)}" placeholder="Задание или комментарий"></label></div><div class="section-head"><h2>${escapeHTML(g?.name||'Выберите группу')} <span class="count">${students.length}</span></h2><div class="actions"><button data-action="all-present" ${students.length?'':'disabled'}>Все присутствуют</button><button type="button" data-action="unmarked-absent" title="Отметить отсутствующими только студентов с пустой посещаемостью">Неотмеченным — Н</button><button data-action="export-csv" ${students.length?'':'disabled'}>↓ CSV для Excel</button></div></div>${renderJournalRoster()}${students.length?`<div class="table-wrap"><table><thead><tr><th>№</th><th>Студент</th><th>Посещаемость</th><th>Оценка</th><th>Комментарий</th></tr></thead><tbody>${students.map((s,i)=>{const m=l.marks[s.id]||{};return `<tr><td>${i+1}</td><td class="student-name">${renderStudentName(s,true)}</td><td><select data-student="${escapeHTML(s.id)}" data-mark="attendance" aria-label="Посещаемость ${escapeHTML(s.name)}">${options(ATTENDANCE,m.attendance,'Не отмечено')}</select></td><td><select data-student="${escapeHTML(s.id)}" data-mark="grade" aria-label="Оценка ${escapeHTML(s.name)}">${options(GRADES,m.grade)}</select></td><td><input data-student="${escapeHTML(s.id)}" data-mark="note" value="${escapeHTML(m.note||'')}" aria-label="Комментарий ${escapeHTML(s.name)}"></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty"><h3>В группе пока нет студентов</h3><p>Воспользуйтесь формой «Управление студентами» выше.</p></div>'}<section class="history"><h2>История занятий</h2>${history.length?history.map(([k,l])=>`<button class="history-row" data-history="${escapeHTML(k)}"><span>${l.date} · ${l.pair} пара</span><span>${escapeHTML(l.topic||'Без темы')}</span><span>→</span></button>`).join(''):'<p class="muted">Здесь появятся заполненные занятия по выбранному предмету.</p>'}</section>`;
 }
 function renderExams() {
   const exam=data.exams.find(e=>e.id===state.examId);
-  return `<section class="panel"><h2>Новая ведомость</h2><div class="filters">${groupSelect()}${subjectSelect()}<label>Форма<select id="exam-type">${options(['Экзамен','Дифференцированный зачёт','Зачёт'],'Экзамен')}</select></label><label>Дата<input id="exam-date" type="date" value="${state.date}"></label><button class="primary" data-action="add-exam" ${state.group?'':'disabled'}>+ Создать</button></div></section><div class="filters">${selectField('Ведомость','examId',[['','Выберите ведомость'],...data.exams.filter(e=>activeGroups().some(g=>g.id===e.group)).map(e=>[e.id,`${e.date} · ${groupName(e.group)} · ${SUBJECTS[e.subject]} · ${e.type}`])],state.examId)}</div>${exam?`<div class="section-head"><div><h2>${escapeHTML(exam.type)}: ${SUBJECTS[exam.subject]}</h2><p class="muted">${exam.date} · ${escapeHTML(groupName(exam.group))}</p></div><button data-action="export-exam">↓ CSV для Excel</button></div><div class="table-wrap"><table><thead><tr><th>Студент</th><th>Результат</th></tr></thead><tbody>${(activeStudents(data.groups.find(g=>g.id===exam.group))).map(s=>`<tr><td>${escapeHTML(s.name)}</td><td><select data-result="${escapeHTML(s.id)}" aria-label="Результат ${escapeHTML(s.name)}">${options(RESULTS,exam.results[s.id],'Не выставлен')}</select></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><h3>Ведомости под вашим контролем</h3><p>Создайте экзамен или зачёт, чтобы отмечать допуск и результаты.</p></div>'}`;
+  return `<section class="panel"><h2>Новая ведомость</h2><div class="filters">${groupSelect()}${subjectSelect()}<label>Форма<select id="exam-type">${options(['Экзамен','Дифференцированный зачёт','Зачёт'],'Экзамен')}</select></label><label>Дата<input id="exam-date" type="date" value="${state.date}"></label><button class="primary" data-action="add-exam" ${state.group?'':'disabled'}>+ Создать</button></div></section><div class="filters">${selectField('Ведомость','examId',[['','Выберите ведомость'],...data.exams.filter(e=>activeGroups().some(g=>g.id===e.group)).map(e=>[e.id,`${e.date} · ${groupName(e.group)} · ${SUBJECTS[e.subject]} · ${e.type}`])],state.examId)}</div>${exam?`<div class="section-head"><div><h2>${escapeHTML(exam.type)}: ${SUBJECTS[exam.subject]}</h2><p class="muted">${exam.date} · ${escapeHTML(groupName(exam.group))}</p></div><button data-action="export-exam">↓ CSV для Excel</button></div><div class="table-wrap"><table><thead><tr><th>Студент</th><th>Результат</th></tr></thead><tbody>${(activeStudents(data.groups.find(g=>g.id===exam.group))).map(s=>`<tr><td>${renderStudentName(s)}</td><td><select data-result="${escapeHTML(s.id)}" aria-label="Результат ${escapeHTML(s.name)}">${options(RESULTS,exam.results[s.id],'Не выставлен')}</select></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><h3>Ведомости под вашим контролем</h3><p>Создайте экзамен или зачёт, чтобы отмечать допуск и результаты.</p></div>'}`;
 }
 function openSlot(slot, requestedGroup) {
   const groups=slotGroups(slot);
@@ -522,6 +532,40 @@ document.addEventListener('click',e=>{
   if(b.dataset.history) {const l=data.lessons[b.dataset.history];if(l&&!l.deleted){state.date=l.date;state.pair=l.pair;state.journalMode='single';journalAutoMessage='';journalCurrentGroupIds=[];render();}}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='new-group'){e.preventDefault();actions['add-group']();}});
+document.body.insertAdjacentHTML('beforeend',`<dialog id="student-tags-dialog" class="modal" aria-labelledby="student-tags-title"><form id="student-tags-form"><h2 id="student-tags-title"></h2><label>Пометки, по одной на строку<textarea name="tags" rows="5" maxlength="1600"></textarea></label><p class="muted">Чтобы убрать пометку, удалите её строку.</p><div class="actions"><button type="submit" class="primary">Применить</button><button type="button" data-close-student-tags>Отмена</button></div></form></dialog>`);
+let studentTagsTarget=null;
+
+document.addEventListener('click',e=>{
+  const button=e.target.closest('button');
+  if(!button)return;
+  if(button.hasAttribute('data-close-student-tags'))$('#student-tags-dialog').close();
+  if(!button.dataset.editStudentTags)return;
+  const student=activeStudents().find(s=>s.id===button.dataset.editStudentTags);
+  if(!student)return;
+  studentTagsTarget={group:state.group,id:student.id};
+  $('#student-tags-title').textContent=student.name;
+  $('#student-tags-form textarea').value=(student.tags||[]).join('\n');
+  $('#student-tags-dialog').showModal();
+});
+
+document.addEventListener('submit',e=>{
+  if(e.target.id!=='student-tags-form')return;
+  e.preventDefault();
+  const group=activeGroups().find(g=>g.id===studentTagsTarget?.group);
+  const student=group&&activeStudents(group).find(s=>s.id===studentTagsTarget.id);
+  if(student){
+    const tags=[...new Set(e.target.elements.namedItem('tags').value.split(/\r?\n/).map(tag=>tag.trim()).filter(Boolean))];
+    if(JSON.stringify(tags)!==JSON.stringify(student.tags||[])){
+      student.tags=tags;
+      changed();
+      $('#student-tags-dialog').close();
+      renderAfterRosterChange();
+      return;
+    }
+  }
+  $('#student-tags-dialog').close();
+});
+
 document.addEventListener('submit',e=>{
   if(e.target.id!=='notes-form')return;
   e.preventDefault();
@@ -562,12 +606,12 @@ function summaryRows() {
   return (activeStudents()).map(student=>{
     const marks=lessons.map(l=>l.marks[student.id]||{}), grades=marks.map(m=>Number(m.grade)).filter(n=>n>=2&&n<=5);
     const count=value=>marks.filter(m=>m.attendance===value).length;
-    return {name:student.name,avg:grades.length?(grades.reduce((a,b)=>a+b,0)/grades.length).toFixed(2):'—',present:count('Присутствует'),absent:count('Отсутствует'),excused:count('Уважительная причина'),late:count('Опоздал'),unknown:marks.filter(m=>!m.attendance).length};
+    return {student,name:student.name,avg:grades.length?(grades.reduce((a,b)=>a+b,0)/grades.length).toFixed(2):'—',present:count('Присутствует'),absent:count('Отсутствует'),excused:count('Уважительная причина'),late:count('Опоздал'),unknown:marks.filter(m=>!m.attendance).length};
   });
 }
 function renderSummary() {
   const rows=summaryRows();
-  return `<div class="filters">${groupSelect()}${subjectSelect()}<label>С даты<input type="date" data-filter="from" value="${state.from}"></label><label>По дату<input type="date" data-filter="to" value="${state.to}"></label></div>${state.from>state.to?'<div class="error">Начало периода должно быть раньше окончания.</div>':`<div class="stats"><div><small>Студентов</small><strong>${rows.length}</strong></div><div><small>Пропусков без причины · пар</small><strong>${rows.reduce((n,r)=>n+r.absent,0)}</strong></div><div><small>Незаполненных отметок</small><strong>${rows.reduce((n,r)=>n+r.unknown,0)}</strong></div></div><div class="section-head"><h2>${escapeHTML(groupName(state.group))}</h2><button data-action="summary-csv">↓ CSV для Excel</button></div><div class="table-wrap"><table><thead><tr><th>Студент</th><th>Средний балл</th><th>Присутствовал</th><th>Пропуски</th><th>Уважительные</th><th>Опоздания</th><th>Не отмечено</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="student-name">${escapeHTML(r.name)}</td><td><span class="grade-pill">${r.avg}</span></td><td>${r.present}</td><td class="${r.absent?'absence':''}">${r.absent}</td><td>${r.excused}</td><td>${r.late}</td><td>${r.unknown}</td></tr>`).join('')||'<tr><td colspan="7">Добавьте студентов в разделе «Группы».</td></tr>'}</tbody></table></div><p class="muted">В расчёт входят только созданные записи журнала за период. Одна отметка — одна пара. Средний балл учитывает только оценки 2–5.</p>`}`;
+  return `<div class="filters">${groupSelect()}${subjectSelect()}<label>С даты<input type="date" data-filter="from" value="${state.from}"></label><label>По дату<input type="date" data-filter="to" value="${state.to}"></label></div>${state.from>state.to?'<div class="error">Начало периода должно быть раньше окончания.</div>':`<div class="stats"><div><small>Студентов</small><strong>${rows.length}</strong></div><div><small>Пропусков без причины · пар</small><strong>${rows.reduce((n,r)=>n+r.absent,0)}</strong></div><div><small>Незаполненных отметок</small><strong>${rows.reduce((n,r)=>n+r.unknown,0)}</strong></div></div><div class="section-head"><h2>${escapeHTML(groupName(state.group))}</h2><button data-action="summary-csv">↓ CSV для Excel</button></div><div class="table-wrap"><table><thead><tr><th>Студент</th><th>Средний балл</th><th>Присутствовал</th><th>Пропуски</th><th>Уважительные</th><th>Опоздания</th><th>Не отмечено</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="student-name">${renderStudentName(r.student)}</td><td><span class="grade-pill">${r.avg}</span></td><td>${r.present}</td><td class="${r.absent?'absence':''}">${r.absent}</td><td>${r.excused}</td><td>${r.late}</td><td>${r.unknown}</td></tr>`).join('')||'<tr><td colspan="7">Добавьте студентов в разделе «Группы».</td></tr>'}</tbody></table></div><p class="muted">В расчёт входят только созданные записи журнала за период. Одна отметка — одна пара. Средний балл учитывает только оценки 2–5.</p>`}`;
 }
 function renderTasks() {
   const tasks=[...data.tasks].sort((a,b)=>Number(a.done)-Number(b.done)||a.date.localeCompare(b.date));
