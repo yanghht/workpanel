@@ -102,7 +102,36 @@ function badge(){
  gear.title=dirty?'Есть несохранённые изменения':pending?'Есть изменения для синхронизации':'Настройки';
 }
 new MutationObserver(badge).observe($('#cloud-status'),{childList:true});
+function journalTime(now){
+ const {date,minutes}=moscowClock(now);
+ const pad=n=>String(n).padStart(2,'0');
+ const clock=pad(Math.floor(minutes/60))+':'+pad(minutes%60)+':'+pad(now.getUTCSeconds());
+ const slots=slotsOn(date);
+ for(const slot of slots){
+  const [start,end]=TIMES[slot.pair-1].split('–').map(pairMinutes);
+  if(minutes>=end)continue;
+  if(minutes<start)return {clock,label:'Следующая пара в '+TIMES[slot.pair-1].split('–')[0],left:''};
+  const seconds=(end-minutes)*60-now.getUTCSeconds();
+  return {clock,label:slot.pair+' пара · до конца',left:pad(Math.floor(seconds/60))+':'+pad(seconds%60)};
+ }
+ return {clock,label:slots.length?'Пары закончились':'Сегодня пар нет',left:''};
+}
+function tickJournal(){
+ const bar=$('#journal-clock');
+ if(!bar||document.hidden)return;
+ const {clock,label,left}=journalTime(new Date());
+ bar.querySelector('time').textContent=clock;
+ bar.querySelector('span').textContent=label;
+ bar.querySelector('b').textContent=left;
+}
+setInterval(tickJournal,1000);
+document.addEventListener('visibilitychange',tickJournal);
+window.addEventListener('focus',tickJournal);
 globalThis.enhanceJournal=()=>{
+ if(state.tab==='Журнал'){
+  $('.heading').insertAdjacentHTML('afterend','<div id="journal-clock" role="timer" aria-label="Московское время и текущая пара">'+svg(0)+'<time></time><small>МСК</small><span></span><b></b></div>');
+  tickJournal();
+ }
  const table=!!$('.journal-table-tools');
  if(!table)wide=false;
  root.classList.toggle('v-wide',wide);
