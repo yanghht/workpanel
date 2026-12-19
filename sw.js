@@ -1,6 +1,6 @@
 'use strict';
 // Increase VERSION whenever any app file changes. Each version installs atomically.
-const VERSION = 'workpanel-v2-4';
+const VERSION = 'workpanel-v2-5';
 const BASE = new URL('./', self.location.href);
 const PREFIX = 'teacher-offline-' + encodeURIComponent(BASE.pathname) + '-';
 const CACHE = PREFIX + VERSION;
