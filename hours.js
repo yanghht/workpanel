@@ -55,7 +55,7 @@ function renderHours(){
       <p class="muted hours-calendar-help">Выберите день, чтобы отметить пары. Одна пара — 2 академических часа.</p>
     </section>`;
 }
-document.body.insertAdjacentHTML('beforeend',`<dialog id="hours-dialog" class="modal hours-modal"><form id="hours-form"><h2 id="hours-dialog-title">Пары за день</h2><p class="muted">Отметьте нужные пары. Каждая пара добавляет 2 академических часа.</p><div id="hours-pairs" class="hours-pairs"></div><p id="hours-day-total" role="status"></p><p class="muted">После применения нажмите «Сохранить». Для переноса на другие устройства нажмите синхронизацию.</p><div class="actions"><button type="submit" class="primary">Применить</button><button type="button" data-hours-close>Отмена</button></div></form></dialog>`);
+document.body.insertAdjacentHTML('beforeend',`<dialog id="hours-dialog" class="modal hours-modal"><form id="hours-form"><h2 id="hours-dialog-title">Пары за день</h2><p class="muted">Отметьте нужные пары. Каждая пара добавляет 2 академических часа.</p><div id="hours-pairs" class="hours-pairs"></div><p id="hours-day-total" role="status"></p><p class="muted">После применения часы сохранятся автоматически. Для переноса на другие устройства нажмите синхронизацию.</p><div class="actions"><button type="submit" class="primary">Применить</button><button type="button" data-hours-close>Отмена</button></div></form></dialog>`);
 let hoursEditing='';
 function openHoursDay(date){
   if(!isDate(date)||!hoursInYear(date,state.hoursYear))return false;

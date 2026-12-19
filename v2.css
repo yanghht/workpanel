@@ -143,3 +143,5 @@ body .journal-controls>label select{width:100%;min-width:0;max-width:100%;height
 .v-wide .journal-controls{display:none}
 @media(max-width:550px){.journal-controls{grid-template-columns:minmax(0,1fr);gap:8px}}
 @media print{.journal-controls{display:none}}
+#save-button[hidden]{display:none!important}
+body:has(#save-button:enabled) .save-status{position:sticky;top:8px;z-index:16;background:var(--paper);border:1px solid currentColor;border-radius:10px;padding:10px 56px 10px 10px;text-align:left}

@@ -46,7 +46,7 @@
     }return refreshPromise;
   }
   function typing(){return /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)||document.querySelector('#slot-dialog')?.open;}
-  function changed(){if(applying)return;conflicts=null;if(account())setMessage(dirty?'Есть несохранённые изменения · сначала нажмите «Сохранить»':'Есть сохранённые изменения · нажмите «Синхронизировать сейчас»');}
+  function changed(){if(applying)return;conflicts=null;if(account())setMessage(dirty?'Изменения пока не сохранены на устройстве':'Есть сохранённые изменения · нажмите «Синхронизировать сейчас»');}
   function describe(c){
     const labels={hours:'Калькулятор часов',days:'Пары по дням',rates:'Ставки',ktp:'КТП',ktpSubject:'Предмет для КТП',number:'Номер занятия',notes:'Заметки',status:'Статус',sourceLesson:'Занятие в журнале',deleted:'Удалено',groups:'Группы',students:'Студенты',tags:'Пометки ученика',schedule:'Расписание',lessons:'Занятия',marks:'Отметки',grade:'Оценка',attendance:'Посещаемость',note:'Комментарий',name:'Название / ФИО',topic:'Тема',homework:'Домашнее задание',tasks:'Дела',text:'Текст',done:'Выполнение',room:'Аудитория',subject:'Предмет',type:'Вид занятия',exams:'Аттестация',results:'Результаты',date:'Дата',settings:'Настройки',anchor:'Начало первой недели'};
     return c.path.map(part=>labels[part]||data.groups.find(g=>g.id===part)?.name||data.groups.flatMap(g=>g.students).find(s=>s.id===part)?.name||part).join(' → ');
@@ -63,7 +63,7 @@
     const id=account();
     if(!id||running||localStorage.getItem(BIND)!==id)return;
     if(!navigator.onLine){setMessage('Без сети · изменения ждут отправки');return;}
-    if(dirty||loadError){setMessage('Есть несохранённые изменения. Сначала нажмите «Сохранить» в журнале, затем повторите синхронизацию.');return;}
+    if(loadError||!flushJournal()){setMessage('Не удалось сохранить журнал на устройстве. Проверьте сообщение в журнале.');return;}
     if(typing()&&!choices){setMessage('Синхронизация отложена: завершите ввод и нажмите кнопку синхронизации.');return;}
     if(conflicts&&!choices){setMessage('Нужно выбрать правильные значения · откройте синхронизацию');return;}
     running=true;setMessage('Синхронизируем…');

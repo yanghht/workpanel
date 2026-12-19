@@ -117,14 +117,14 @@ function validData(d) {
     && Array.isArray(d.exams) && d.exams.every(e => isObject(e) && isString(e.id) && isString(e.group) && subject(e.subject) && isDate(e.date) && isString(e.type) && isObject(e.results) && Object.values(e.results).every(x => RESULTS.includes(x)));
 }
 
-let data = seed(), dirty = false, status = 'Данные хранятся на устройстве · сохраняйте изменения кнопкой «Сохранить»', loadError = '';
+let data = seed(), dirty = false, status = 'Автосохранение на устройстве включено', loadError = '';
 try {
   const stored = localStorage.getItem(STORAGE_KEY);
   if (stored) {
     const parsed = JSON.parse(stored);
     if (!validData(parsed)) throw new Error('Сохранённые данные имеют неизвестный формат');
     data = parsed;
-    status = 'Журнал загружен из этого браузера';
+    status = 'Автосохранение на устройстве включено';
   }
 } catch (e) { loadError = 'Не удалось прочитать локальный журнал: '+e.message+'. Перед сохранением сделайте резервную копию.'; }
 const importedPhoto=normalizeCalendar(data);
@@ -189,11 +189,26 @@ function lesson(create=false) {
   if (create) data.lessons[key] = l;
   return l;
 }
+let saveDelay=null,saveLimit=null,saveFailed=false;
+function cancelSaveTimers(){
+  if(saveDelay!==null)clearTimeout(saveDelay);
+  if(saveLimit!==null)clearTimeout(saveLimit);
+  saveDelay=saveLimit=null;
+}
+function flushJournal(){
+  return !dirty||save(true);
+}
 function changed() {
-  dirty=true;
-  status='Есть несохранённые изменения · нажмите «Сохранить»';
-  updateStatus();
-  globalThis.JournalCloud?.changed();
+  if(!dirty||saveFailed){
+    dirty=true;
+    saveFailed=false;
+    status='Сохраняем на устройстве…';
+    updateStatus();
+    globalThis.JournalCloud?.changed();
+  }
+  if(saveDelay!==null)clearTimeout(saveDelay);
+  saveDelay=setTimeout(flushJournal,500);
+  if(saveLimit===null)saveLimit=setTimeout(flushJournal,3000);
 }
 function markUnmarkedAbsent(key=lessonKey()){
   const existing=data.lessons[key];
@@ -205,8 +220,10 @@ function markUnmarkedAbsent(key=lessonKey()){
   for(const s of students)target.marks[s.id]={grade:'',note:'',...(target.marks[s.id]||{}),attendance:'Отсутствует'};
   changed();return students.length;
 }
-function updateStatus() { $('#save-status').textContent=status; const b=$('#save-button');if(b)b.disabled=!dirty&&lastStored!==null; }
+function updateStatus() { $('#save-status').textContent=status; const b=$('#save-button');if(b){b.hidden=!saveFailed;b.disabled=!saveFailed;} }
 function save(automatic=false) {
+  cancelSaveTimers();
+  saveFailed=true;
   try {
     const current = localStorage.getItem(STORAGE_KEY);
     if (lastStored !== current) {
@@ -227,7 +244,7 @@ function save(automatic=false) {
     }
     const serialized = JSON.stringify(data);
     localStorage.setItem(STORAGE_KEY, serialized); lastStored=serialized;
-    dirty=false; loadError='';
+    dirty=false; saveFailed=false; loadError='';
     status='Сохранено на устройстве · '+new Date().toLocaleTimeString('ru-RU');
     updateStatus();
     globalThis.JournalCloud?.changed();
@@ -241,7 +258,9 @@ function save(automatic=false) {
 }
 let lastStored=null;
 try { lastStored=localStorage.getItem(STORAGE_KEY); } catch {}
-window.addEventListener('beforeunload', e => { if(dirty) { e.preventDefault(); e.returnValue=''; } });
+window.addEventListener('pagehide',flushJournal);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushJournal();});
+window.addEventListener('beforeunload', e => { if(!flushJournal()) { e.preventDefault(); e.returnValue=''; } });
 window.addEventListener('storage', e => {
   if(e.key===STORAGE_KEY) { status='Журнал изменён в другой вкладке. Сделайте копию перед обновлением страницы.'; updateStatus(); }
 });
@@ -282,7 +301,7 @@ function render() {
   const keptAreas=renderedViewKey===viewContext()&&typeof document.querySelectorAll==='function'?[...document.querySelectorAll('.schedule-scroll,.table-wrap')].map(el=>({x:el.scrollLeft||0,y:el.scrollTop||0})):null;
   const titles={'Заметки':'Заметки','Сегодня':'Ваш учебный день','Расписание':'Расписание занятий','Журнал':'Электронный журнал','Группы':'Учебные группы','Аттестация':'Зачёты и экзамены','Сводка':'Успеваемость и посещаемость','Калькулятор часов':'Калькулятор часов','КТП':'Календарно-тематический план'};
   const subtitles={'Заметки':'Добавляйте заметки и обновляйте их статус.','Сегодня':'Пары, студенты и важные дела — в одном месте.','Расписание':'Две недели из вашего расписания. Нажмите на пару для перехода в журнал.','Журнал':'Посещаемость, оценки и содержание каждого занятия.','Группы':'Добавляйте студентов списком, по одному ФИО на строку.','Аттестация':'Отдельные ведомости и результаты студентов.','Сводка':'Оценки и пропуски по группе, предмету и периоду.','Калькулятор часов':'Отмечайте пары и следите за выполнением годовой нагрузки.','КТП':'Предметы, группы и история пройденных лекций и практик.'};
-  $('#app').innerHTML=`<div class="shell"><aside><div class="brand"><span>▤</span><div>Мой журнал<small>Кабинет преподавателя</small></div></div><nav>${['Сегодня','Расписание','Журнал','Группы','Аттестация','Сводка','КТП','Калькулятор часов','Заметки'].map((t,i)=>`<button data-tab="${t}" class="${state.tab===t?'selected':''}"><span aria-hidden="true">${['◷','▦','▤','♙','✓','▥','☑','◴','✎'][i]}</span>${t}</button>`).join('')}</nav><div class="sidebar-bottom"><span class="avatar">ЯГ</span><div>Гаркушин Я.В.<small>Локальная версия</small></div></div></aside><main><header><div class="crumb">Кабинет преподавателя <span>/ ${state.tab}</span></div><span>Хранение в этом браузере</span></header><div class="page"><div class="heading"><div><p class="eyebrow">2026 / 2027 УЧЕБНЫЙ ГОД</p><h1>${titles[state.tab]}</h1><p class="muted">${subtitles[state.tab]}</p></div><div class="actions"><button id="save-button" class="primary" data-action="save">Сохранить</button><button data-action="print">Печать</button></div></div><div id="save-status" class="save-status" role="status"></div>${loadError?`<div class="error" role="alert">${escapeHTML(loadError)}</div>`:''}<div class="workspace">${renderContent()}</div><footer><span>Изменения записываются на устройство кнопкой «Сохранить». Общую базу можно подключить кнопкой «Аккаунт и синхронизация».</span><div class="actions"><button data-action="backup">↓ Резервная копия</button><button data-action="restore">↑ Восстановить</button></div></footer></div></main></div>`;
+  $('#app').innerHTML=`<div class="shell"><aside><div class="brand"><span>▤</span><div>Мой журнал<small>Кабинет преподавателя</small></div></div><nav>${['Сегодня','Расписание','Журнал','Группы','Аттестация','Сводка','КТП','Калькулятор часов','Заметки'].map((t,i)=>`<button data-tab="${t}" class="${state.tab===t?'selected':''}"><span aria-hidden="true">${['◷','▦','▤','♙','✓','▥','☑','◴','✎'][i]}</span>${t}</button>`).join('')}</nav><div class="sidebar-bottom"><span class="avatar">ЯГ</span><div>Гаркушин Я.В.<small>Локальная версия</small></div></div></aside><main><header><div class="crumb">Кабинет преподавателя <span>/ ${state.tab}</span></div><span>Хранение в этом браузере</span></header><div class="page"><div class="heading"><div><p class="eyebrow">2026 / 2027 УЧЕБНЫЙ ГОД</p><h1>${titles[state.tab]}</h1><p class="muted">${subtitles[state.tab]}</p></div><div class="actions"><button id="save-button" class="primary" data-action="save" hidden>Сохранить вручную</button><button data-action="print">Печать</button></div></div><div id="save-status" class="save-status" role="status"></div>${loadError?`<div class="error" role="alert">${escapeHTML(loadError)}</div>`:''}<div class="workspace">${renderContent()}</div><footer><span>Изменения сохраняются на устройстве автоматически. Для обмена между устройствами откройте «Аккаунт и синхронизация».</span><div class="actions"><button data-action="backup">↓ Резервная копия</button><button data-action="restore">↑ Восстановить</button></div></footer></div></main></div>`;
   updateStatus();
   globalThis.enhanceJournal?.();
   finishViewRender(keptAreas);
@@ -488,7 +507,7 @@ function csv(name, rows) {
 const actions={
   'current-lesson':()=>{selectCurrentLesson();render();},
   save:()=>save(false),
-  'sort-groups':()=>{sortGroups();changed();render();$('#group-message').textContent='Группы отсортированы. Нажмите «Сохранить», чтобы закрепить изменения.';},
+  'sort-groups':()=>{sortGroups();changed();render();$('#group-message').textContent='Группы отсортированы.';},
   print:()=>window.print(),
   'add-task':()=>{const text=$('#task-text').value.trim(), date=$('#task-date').value;if(!text)return alert('Введите задачу');if(!isDate(date))return alert('Выберите срок');data.tasks.push({id:uid(),text,date,done:false});changed();render();},
   'summary-csv':()=>{if(state.from>state.to)return alert('Начало периода должно быть раньше окончания');csv('Сводка.csv',[['Студент','Средний балл','Присутствовал','Пропуски','Уважительные','Опоздания','Не отмечено'],...summaryRows().map(r=>[r.name,r.avg,r.present,r.absent,r.excused,r.late,r.unknown])]);},
@@ -629,7 +648,7 @@ function renderTasks() {
 selectGroupSubject();
 if(state.tab==='Журнал')selectCurrentLesson();
 render();
-if(importedPhoto){dirty=true;status='Начальные данные подготовлены · нажмите «Сохранить»';updateStatus();}
+if(importedPhoto&&!loadError)changed();
 
 function presenceCheckbox(student,attendance=''){
   const status={'Отсутствует':'Н','Опоздал':'ОП','Уважительная причина':'УП'}[attendance]||'';
