@@ -127,25 +127,12 @@ body .shell main>header{display:none!important}
 @media(max-width:365px){#journal-clock small{display:none}}
 @media print{#journal-clock{display:none}}
 
-.att-single,.att-single label,.att-picker{display:inline-flex;align-items:center;justify-content:center}
-.att-single{gap:4px;white-space:nowrap}
-.att-single label{width:42px;height:42px;margin:0;cursor:pointer}
-.att-single input[type=checkbox]{width:26px;height:26px;min-width:0;margin:0;padding:0;cursor:pointer;accent-color:#11855b}
-.att-picker{position:relative;vertical-align:middle;border-radius:8px;min-width:52px;padding:0 6px;height:34px;background:var(--base);color:var(--muted);font-size:14px;font-weight:650;white-space:nowrap}
-.att-picker select{position:absolute;inset:0;width:100%;height:100%;min-width:0;margin:0;padding:0;opacity:0;cursor:pointer;font-size:16px}
-.att-picker:focus-within{outline:2px solid #4980e2}
-.att-1{background:#d8f6e8;color:#086a47}.att-2{background:#ffe5e5;color:#af2f37}.att-3{background:#ffedd2;color:#964700}.att-4{background:#efe8ff;color:#623aa1}
-@media screen{
-.journal-grid .journal-mark .journal-cell{min-height:32px;margin:4px 5px 2px;padding:3px;font-size:16px}
-.journal-grid .journal-mark .journal-cell[data-grade=""]{background:transparent;color:var(--muted)}
-.journal-grid .journal-mark .journal-cell:hover{box-shadow:inset 0 0 0 1px var(--blue)}
-.journal-mark .att-picker{margin:0 auto 5px;width:calc(100% - 10px)}
+.single-presence{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;gap:4px;cursor:pointer;margin:0}
+.single-presence input[type=checkbox]{width:26px;height:26px;min-width:0;margin:0;padding:0;cursor:pointer;accent-color:#11855b}
+.single-presence small:empty{display:none}
 @media(max-width:700px){
-table:has(.att-single) :is(td,th){padding:6px 4px}
-table:has(.att-single) .student-name{min-width:135px;width:135px;max-width:145px;overflow-wrap:anywhere}
-table:has(.att-single) select[data-mark=grade]{min-width:65px;width:65px}
-table:has(.att-single) input[data-mark=note]{min-width:145px}
-.att-single{gap:0}
-}}
-@media print{.att-picker select,.att-single label{display:none}.att-picker{height:auto;min-width:0;font-size:11px}}
-
+table:has(.single-presence) :is(td,th){padding:6px 4px}
+table:has(.single-presence) .student-name{min-width:135px;width:135px;max-width:145px;overflow-wrap:anywhere}
+table:has(.single-presence) select[data-mark=grade]{min-width:65px;width:65px}
+table:has(.single-presence) input[data-mark=note]{min-width:145px}
+}

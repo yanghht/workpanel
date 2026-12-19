@@ -455,7 +455,7 @@ function renderGroups() {
 function renderJournal() {
   const g=activeGroup(), l=lesson(), students=typeof journalSortedStudents==='function'?journalSortedStudents():activeStudents(g);
   const history=Object.entries(data.lessons).filter(([,x])=>!x.deleted&&x.group===state.group&&x.subject===state.subject).sort(([,a],[,b])=>b.date.localeCompare(a.date));
-  return `${renderJournalContext()}<div class="filters">${groupSelect()}${subjectSelect()}<label>Дата<input type="date" data-filter="date" value="${state.date}"></label>${selectField('Пара','pair',TIMES.map((t,i)=>[i+1,`${i+1} · ${t}`]),state.pair)}</div><div class="panel lesson-details"><label>Тема занятия<input data-lesson="topic" value="${escapeHTML(l.topic)}" placeholder="Введите тему"></label><label>Домашнее задание<input data-lesson="homework" value="${escapeHTML(l.homework)}" placeholder="Задание или комментарий"></label></div><div class="section-head"><h2>${escapeHTML(g?.name||'Выберите группу')} <span class="count">${students.length}</span></h2><div class="actions"><button data-action="all-present" ${students.length?'':'disabled'}>Все присутствуют</button><button type="button" data-action="unmarked-absent" title="Отметить отсутствующими только студентов с пустой посещаемостью">Неотмеченным — Н</button><button data-action="export-csv" ${students.length?'':'disabled'}>↓ CSV для Excel</button></div></div>${renderJournalRoster()}${students.length?`<div class="table-wrap"><table><thead><tr><th>№</th><th>Студент</th><th>Присутствие</th><th>Оценка</th><th>Комментарий</th></tr></thead><tbody>${students.map((s,i)=>{const m=l.marks[s.id]||{};return `<tr><td>${i+1}</td><td class="student-name">${renderStudentName(s,true)}</td><td>${attendancePicker(s,m.attendance)}</td><td><select data-student="${escapeHTML(s.id)}" data-mark="grade" aria-label="Оценка ${escapeHTML(s.name)}">${options(GRADES,m.grade)}</select></td><td><input data-student="${escapeHTML(s.id)}" data-mark="note" value="${escapeHTML(m.note||'')}" aria-label="Комментарий ${escapeHTML(s.name)}"></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty"><h3>В группе пока нет студентов</h3><p>Воспользуйтесь формой «Управление студентами» выше.</p></div>'}<section class="history"><h2>История занятий</h2>${history.length?history.map(([k,l])=>`<button class="history-row" data-history="${escapeHTML(k)}"><span>${l.date} · ${l.pair} пара</span><span>${escapeHTML(l.topic||'Без темы')}</span><span>→</span></button>`).join(''):'<p class="muted">Здесь появятся заполненные занятия по выбранному предмету.</p>'}</section>`;
+  return `${renderJournalContext()}<div class="filters">${groupSelect()}${subjectSelect()}<label>Дата<input type="date" data-filter="date" value="${state.date}"></label>${selectField('Пара','pair',TIMES.map((t,i)=>[i+1,`${i+1} · ${t}`]),state.pair)}</div><div class="panel lesson-details"><label>Тема занятия<input data-lesson="topic" value="${escapeHTML(l.topic)}" placeholder="Введите тему"></label><label>Домашнее задание<input data-lesson="homework" value="${escapeHTML(l.homework)}" placeholder="Задание или комментарий"></label></div><div class="section-head"><h2>${escapeHTML(g?.name||'Выберите группу')} <span class="count">${students.length}</span></h2><div class="actions"><button data-action="all-present" ${students.length?'':'disabled'}>Все присутствуют</button><button type="button" data-action="unmarked-absent" title="Отметить отсутствующими только студентов с пустой посещаемостью">Неотмеченным — Н</button><button data-action="export-csv" ${students.length?'':'disabled'}>↓ CSV для Excel</button></div></div>${renderJournalRoster()}${students.length?`<div class="table-wrap"><table><thead><tr><th>№</th><th>Студент</th><th>Был</th><th>Оценка</th><th>Комментарий</th></tr></thead><tbody>${students.map((s,i)=>{const m=l.marks[s.id]||{};return `<tr><td>${i+1}</td><td class="student-name">${renderStudentName(s,true)}</td><td>${presenceCheckbox(s,m.attendance)}</td><td><select data-student="${escapeHTML(s.id)}" data-mark="grade" aria-label="Оценка ${escapeHTML(s.name)}">${options(GRADES,m.grade)}</select></td><td><input data-student="${escapeHTML(s.id)}" data-mark="note" value="${escapeHTML(m.note||'')}" aria-label="Комментарий ${escapeHTML(s.name)}"></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty"><h3>В группе пока нет студентов</h3><p>Воспользуйтесь формой «Управление студентами» выше.</p></div>'}<section class="history"><h2>История занятий</h2>${history.length?history.map(([k,l])=>`<button class="history-row" data-history="${escapeHTML(k)}"><span>${l.date} · ${l.pair} пара</span><span>${escapeHTML(l.topic||'Без темы')}</span><span>→</span></button>`).join(''):'<p class="muted">Здесь появятся заполненные занятия по выбранному предмету.</p>'}</section>`;
 }
 function renderExams() {
   const exam=data.exams.find(e=>e.id===state.examId);
@@ -631,34 +631,17 @@ if(state.tab==='Журнал')selectCurrentLesson();
 render();
 if(importedPhoto){dirty=true;status='Начальные данные подготовлены · нажмите «Сохранить»';updateStatus();}
 
-function attendancePicker(student,value='',key='',context=''){
-  const id=escapeHTML(student.id),name=escapeHTML(student.name);
-  const number=Math.max(0,ATTENDANCE.indexOf(value));
-  const symbol=['—','✓','Н','ОП','УП'][number];
-  const caption=escapeHTML(value||'Не отмечено');
-  const picker=`<span class="att-picker att-${number}" title="${caption}"><span aria-hidden="true">${symbol} ⌄</span><select data-att-id="${id}" data-att-key="${escapeHTML(key)}" aria-label="Посещаемость ${name} ${escapeHTML(context)}">${options(ATTENDANCE,value,'Не отмечено')}</select></span>`;
-  if(key)return picker;
-  return `<div class="att-single"><label title="Присутствует"><input type="checkbox" data-presence="${id}" aria-label="Присутствует — ${name}" ${number===1?'checked':''}></label>${picker}</div>`;
+function presenceCheckbox(student,attendance=''){
+  const status={'Отсутствует':'Н','Опоздал':'ОП','Уважительная причина':'УП'}[attendance]||'';
+  return `<label class="single-presence" title="${escapeHTML(attendance||'Не отмечено')}"><input type="checkbox" data-presence="${escapeHTML(student.id)}" aria-label="Присутствует — ${escapeHTML(student.name)}" ${attendance==='Присутствует'?'checked':''}><small>${status}</small></label>`;
 }
 document.addEventListener('change',e=>{
-  const el=e.target;
-  const id=el.dataset.presence||el.dataset.attId;
-  if(!id||state.tab!=='Журнал')return;
-  const student=activeStudents().find(s=>s.id===id);
-  const key=el.dataset.attKey;
-  const value=el.dataset.presence?(el.checked?'Присутствует':''):el.value;
-  if(!student||!ATTENDANCE.includes(value))return;
-  const entry=key?journalAllowedLesson(key):lesson(true);
-  if(!entry||entry.deleted)return;
-  entry.marks[id]={grade:'',note:'',...entry.marks[id],attendance:value};
+  const box=e.target,id=box.dataset.presence;
+  if(!id||state.tab!=='Журнал'||state.journalMode!=='single'||!activeStudents().some(s=>s.id===id)||lesson().deleted)return;
+  const entry=lesson(true),attendance=box.checked?'Присутствует':'';
+  entry.marks[id]={grade:'',note:'',...entry.marks[id],attendance};
+  const label=box.closest('label');
+  label.title=attendance||'Не отмечено';
+  label.querySelector('small').textContent='';
   changed();
-  if(key){
-    render();
-    const target=[...document.querySelectorAll('select[data-att-key]')].find(x=>x.dataset.attKey===key&&x.dataset.attId===id);
-    target?.focus({preventScroll:true});
-  }else{
-    const cell=el.closest('td');
-    cell.innerHTML=attendancePicker(student,value);
-    cell.querySelector(el.dataset.presence?'input':'select').focus({preventScroll:true});
-  }
 });
