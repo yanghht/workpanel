@@ -42,7 +42,7 @@ function show(title,html){
 function studentCard(id){
  const s=activeStudents().find(x=>x.id===id);if(!s)return;
  const cols=journalColumns(),t=journalStudentTotals(s,cols);
- show(s.name,'<p>Средний балл <b>'+t.average+'</b> · Пропуски <b>'+(t.absent+t.excused)+'</b> за выбранный период</p>'+cols.reverse().map(([,l])=>{
+ show(s.name,'<p>Средний балл <b>'+t.average+'</b> · Пропуски <b>'+(t.absent+t.excused)+'</b> за все занятия</p>'+cols.reverse().map(([,l])=>{
  const m=l.marks[id]||{};
  return '<article><b>'+shortDate(l.date)+' · '+l.pair+' пара · '+journalLessonType(l)+'</b><p>'+esc(l.topic||'Без темы')+'</p>'+esc(m.attendance||'Нет отметки')+' · '+esc(m.grade||'Без оценки')+(m.note?'<p>'+esc(m.note)+'</p>':'')+'</article>';
  }).join(''));
@@ -53,7 +53,7 @@ function debts(){
  const dates=cols.filter(([,l])=>!l.marks[s.id]?.grade).map(([,l])=>shortDate(l.date)+' ('+l.pair+')');
  return dates.length?'<article><button data-card="'+esc(s.id)+'">'+esc(s.name)+'</button><p>'+dates.join(' · ')+'</p></article>':'';
  }).join('');
- show('Практики без оценки','<p>За выбранный период по сегодня. В скобках номер пары. Отсутствие оценки само по себе не означает долг.</p>'+(list||'Пропущенных оценок нет'));
+ show('Практики без оценки','<p>Показаны занятия по сегодняшний день. В скобках номер пары. Отсутствие оценки само по себе не означает долг.</p>'+(list||'Пропущенных оценок нет'));
 }
 function fillHours(){
  const month=(hoursMonth+8)%12,y=state.hoursYear+Number(month<8),rows=[];
@@ -74,7 +74,7 @@ function addTopics(){
  show('Добавить темы из журнала','<form id="v-topics">'+rows.map(([k,l])=>'<label><input type="checkbox" checked value="'+esc(k)+'">'+shortDate(l.date)+' · '+journalLessonType(l)+' · '+esc(l.topic)+'</label>').join('')+'<button class="primary">Добавить выбранные темы</button></form>');
  $('#v-topics').onsubmit=e=>{e.preventDefault();e.target.querySelectorAll(':checked').forEach(x=>importKtpTopic(x.value));dialog.close();render()};
 }
-let query='',context='',wide=false,filtersOpen=false;
+let query='',context='',wide=false;
 function filter(){
  const q=query.toLowerCase().replace(/ё/g,'е').trim();
  let n=0;
@@ -151,15 +151,6 @@ globalThis.enhanceJournal=()=>{
  if(wrap){
  const roster=$('#journal-roster');
  if(roster)wrap.after(roster);
- const filters=$('.journal-filters');
- filters.insertAdjacentHTML('beforebegin','<details class="v-options"><summary>Фильтры и сортировка · '+esc(filters.querySelector('[data-journal-filter="journalPeriod"] option:checked')?.textContent)+'</summary></details>');
- const options=$('.v-options');
- options.open=filtersOpen;
- options.ontoggle=()=>{if(options.isConnected)filtersOpen=options.open};
- options.before(filters.firstElementChild);
- options.previousElementSibling.classList.add('v-group');
- options.append(filters);
- options.append($('.journal-sort-control'));
  wrap.insertAdjacentHTML('beforebegin','<div class="v-tools"><input id="v-search" type="search" aria-label="Поиск по ФИО" placeholder="Поиск по ФИО" value="'+esc(query)+'"><small id="v-count" role="status"></small>'+btn('debts','Без оценки')+btn('wide',wide?'Свернуть':'На весь экран')+'</div>');
  $('#v-search').oninput=e=>{query=e.target.value;filter()};filter();
  $('.journal-legend').append(' · Выделите ячейку с клавиатуры и нажмите 2–5 или Н');

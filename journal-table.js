@@ -4,22 +4,10 @@ const journalSingleView=renderJournal;
 Object.assign(state,{
   journalMode:savedView?.state?.journalMode==='single'?'single':'table',
   journalSort:['name','grade-desc','grade-asc','absence-desc','absence-asc'].includes(savedView?.state?.journalSort)?savedView.state.journalSort:'name',
-  journalPeriod:['all','month','semester','custom'].includes(savedView?.state?.journalPeriod)?savedView.state.journalPeriod:'all',
-  journalMonth:/^\d{4}-\d{2}$/.test(savedView?.state?.journalMonth||'')?savedView.state.journalMonth:today().slice(0,7),
-  journalSemester:savedView?.state?.journalSemester==='2'?'2':'1',
-  journalFrom:isDate(savedView?.state?.journalFrom)?savedView.state.journalFrom:today().slice(0,4)+'-09-01',
-  journalTo:isDate(savedView?.state?.journalTo)?savedView.state.journalTo:today()
+  journalPeriod:'all'
 });
 function journalColumns(){
-  const month=state.journalMonth;
-  const academicYear=Number(today().slice(0,4))-(Number(today().slice(5,7))<9?1:0);
-  return Object.entries(data.lessons).filter(([,l])=>{
-    if(l.deleted||l.group!==state.group||l.subject!==state.subject)return false;
-    if(state.journalPeriod==='month')return l.date.slice(0,7)===month;
-    if(state.journalPeriod==='semester')return state.journalSemester==='1'?l.date>=academicYear+'-09-01'&&l.date<=(academicYear+1)+'-01-31':l.date>=(academicYear+1)+'-02-01'&&l.date<=(academicYear+1)+'-08-31';
-    if(state.journalPeriod==='custom')return l.date>=state.journalFrom&&l.date<=state.journalTo;
-    return true;
-  }).sort(([,a],[,b])=>a.date.localeCompare(b.date)||a.pair-b.pair);
+  return Object.entries(data.lessons).filter(([,l])=>!l.deleted&&l.group===state.group&&l.subject===state.subject).sort(([,a],[,b])=>a.date.localeCompare(b.date)||a.pair-b.pair);
 }
 function journalStudentTotals(student,columns){
   const marks=columns.map(([,l])=>l.marks[student.id]||{});
@@ -38,7 +26,7 @@ function journalViewButtons(){
 function renderJournalTableContext(){
   return `<div class="journal-table-context">${journalAutoMessage&&journalCurrentGroupIds.length?`<span>${escapeHTML(journalAutoMessage)}</span>`:''}<button type="button" data-action="current-lesson">Текущее занятие</button></div>`;
 }
-renderJournal=function(){const toolbar='<div class="journal-view-toolbar">'+journalViewButtons()+journalSortControl()+'</div>';if(state.journalMode==='single'){const l=lesson(),key=lessonKey();return toolbar+(l.deleted?renderRemovedSingleLesson(key):journalSingleView()+(data.lessons[key]?'<div class="actions journal-single-tools"><button type="button" class="danger" data-journal-delete="'+escapeHTML(key)+'">Удалить занятие</button></div>':''))+renderDeletedJournalLessons();}return toolbar+renderJournalTable()+renderDeletedJournalLessons();};
+renderJournal=function(){const toolbar='<div class="journal-view-toolbar">'+journalViewButtons()+(state.journalMode==='single'?journalSortControl():'')+'</div>';if(state.journalMode==='single'){const l=lesson(),key=lessonKey();return toolbar+(l.deleted?renderRemovedSingleLesson(key):journalSingleView()+(data.lessons[key]?'<div class="actions journal-single-tools"><button type="button" class="danger" data-journal-delete="'+escapeHTML(key)+'">Удалить занятие</button></div>':''))+renderDeletedJournalLessons();}return toolbar+renderJournalTable()+renderDeletedJournalLessons();};
 function journalLessonType(l){
   if(['Практика','Лекция'].includes(l.type))return l.type;
   const day=(new Date(l.date+'T12:00:00Z').getUTCDay()+6)%7;
@@ -51,11 +39,6 @@ function renderJournalHeader(key,l){
 }
 function renderJournalTable(){
   const columns=journalColumns(),students=journalSortedStudents(columns);
-  let range='';
-  if(state.journalPeriod==='month')range=`<label>Месяц<input type="month" data-journal-filter="journalMonth" value="${escapeHTML(state.journalMonth)}"></label>`;
-  if(state.journalPeriod==='semester')range=`<label>Полугодие<select data-journal-filter="journalSemester"><option value="1" ${state.journalSemester==='1'?'selected':''}>Первое · сентябрь — январь</option><option value="2" ${state.journalSemester==='2'?'selected':''}>Второе · февраль — август</option></select></label>`;
-  if(state.journalPeriod==='custom')range=`<label>С даты<input type="date" data-journal-filter="journalFrom" value="${state.journalFrom}"></label><label>По дату<input type="date" data-journal-filter="journalTo" value="${state.journalTo}"></label>`;
-  const invalidRange=state.journalPeriod==='custom'&&state.journalFrom>state.journalTo;
   const headers=columns.map(([key,l])=>renderJournalHeader(key,l)).join('');
   const rows=students.map((s,i)=>{
     const totals=journalStudentTotals(s,columns);
@@ -67,7 +50,7 @@ function renderJournalTable(){
     }).join('');
     return `<tr><th scope="row" class="journal-student"><span class="journal-row-number">${i+1}</span>${renderStudentName(s,true,true)}</th>${cells}<td class="journal-average">${totals.average}</td><td class="journal-absences" title="Без причины: ${totals.absent}; уважительная причина: ${totals.excused}">${totals.absent+totals.excused}${totals.excused?`<small>УП: ${totals.excused}</small>`:''}</td></tr>`;
   }).join('');
-  return `${renderJournalTableContext()}<div class="filters journal-filters">${groupSelect()}${subjectSelect()}<label>Период<select data-journal-filter="journalPeriod">${[['all','Все занятия'],['month','Месяц'],['semester','Полугодие'],['custom','Выбрать даты']].map(([v,t])=>`<option value="${v}" ${state.journalPeriod===v?'selected':''}>${t}</option>`).join('')}</select></label>${range}</div>${invalidRange?'<p class="error" role="alert">Начало периода должно быть раньше окончания.</p>':''}<div class="section-head journal-table-tools"><div><h2>${escapeHTML(activeGroup()?.name||'Выберите группу')}</h2><p class="muted">${students.length} студентов · ${columns.length} занятий</p></div><div class="actions"><button type="button" data-journal-today>К сегодняшнему занятию</button><button type="button" class="primary" data-journal-add ${activeGroup()?'':'disabled'}>+ Занятие</button><button type="button" data-journal-csv ${columns.length&&students.length?'':'disabled'}>↓ CSV</button></div></div>${renderJournalRoster()}<p id="journal-table-message" role="status" class="muted"></p><div class="journal-legend"><span><b>·</b> присутствовал</span><span><b>Н</b> отсутствовал</span><span><b>УП</b> уважительная причина</span><span><b>ОП</b> опоздал</span><span>пусто — не отмечено</span></div>${students.length&&columns.length?`<div class="table-wrap journal-grid-scroll" role="region" aria-label="Таблица журнала группы" tabindex="0"><table class="journal-grid"><caption class="sr-only">${escapeHTML(groupName(state.group))} · ${escapeHTML(SUBJECTS[state.subject])}. Нажмите ячейку для изменения отметок, дату — для темы занятия.</caption><thead><tr><th scope="col" class="journal-student">Студент</th>${headers}<th scope="col" class="journal-average">Средний<br>балл</th><th scope="col" class="journal-absences">Пропуски<br><small>в парах</small></th></tr></thead><tbody>${rows}</tbody></table></div>`:!students.length?'<div class="empty"><h3>В группе пока нет студентов</h3><p>Воспользуйтесь формой «Управление студентами» выше.</p></div>':'<div class="empty"><h3>За этот период занятий пока нет</h3><p>Выберите другой период или нажмите «+ Занятие». В таблице появятся занятия из журнала.</p></div>'}<p class="muted journal-grid-help">Нажмите отметку, чтобы изменить оценку и посещаемость. Нажмите дату, чтобы посмотреть тему. Средний балл и пропуски рассчитаны за выбранный период.</p>`;
+  return `${renderJournalTableContext()}<div class="journal-controls">${groupSelect()}${journalSortControl()}</div><div class="section-head journal-table-tools"><div><h2>${escapeHTML(activeGroup()?.name||'Выберите группу')}</h2><p class="muted">${students.length} студентов · ${columns.length} занятий</p></div><div class="actions"><button type="button" data-journal-today>К сегодняшнему занятию</button><button type="button" class="primary" data-journal-add ${activeGroup()?'':'disabled'}>+ Занятие</button><button type="button" data-journal-csv ${columns.length&&students.length?'':'disabled'}>↓ CSV</button></div></div>${renderJournalRoster()}<p id="journal-table-message" role="status" class="muted"></p><div class="journal-legend"><span><b>·</b> присутствовал</span><span><b>Н</b> отсутствовал</span><span><b>УП</b> уважительная причина</span><span><b>ОП</b> опоздал</span><span>пусто — не отмечено</span></div>${students.length&&columns.length?`<div class="table-wrap journal-grid-scroll" role="region" aria-label="Таблица журнала группы" tabindex="0"><table class="journal-grid"><caption class="sr-only">${escapeHTML(groupName(state.group))} · ${escapeHTML(SUBJECTS[state.subject])}. Нажмите ячейку для изменения отметок, дату — для темы занятия.</caption><thead><tr><th scope="col" class="journal-student">Студент</th>${headers}<th scope="col" class="journal-average">Средний<br>балл</th><th scope="col" class="journal-absences">Пропуски<br><small>в парах</small></th></tr></thead><tbody>${rows}</tbody></table></div>`:!students.length?'<div class="empty"><h3>В группе пока нет студентов</h3><p>Воспользуйтесь формой «Управление студентами» выше.</p></div>':'<div class="empty"><h3>Занятий пока нет</h3><p>Нажмите «+ Занятие». В таблице появятся занятия из журнала.</p></div>'}<p class="muted journal-grid-help">Нажмите отметку, чтобы изменить оценку и посещаемость. Нажмите дату, чтобы посмотреть тему. Средний балл и пропуски рассчитаны за все занятия.</p>`;
 }
 document.body.insertAdjacentHTML('beforeend',`<dialog id="journal-cell-dialog" class="modal journal-edit-dialog"><form id="journal-cell-form"><h2 id="journal-cell-title"></h2><p id="journal-cell-context" class="muted"></p><div class="filters"><label>Посещаемость<select id="journal-cell-attendance">${options(ATTENDANCE,'','Не отмечено')}</select></label><label>Оценка<select id="journal-cell-grade">${options(GRADES,'')}</select></label></div><label>Комментарий<textarea id="journal-cell-note" rows="3"></textarea></label><p class="muted">Изменения запишутся на устройство после нажатия «Сохранить» в журнале.</p><div class="actions"><button type="submit" class="primary">Применить</button><button type="button" data-journal-close="journal-cell-dialog">Отмена</button></div></form></dialog><dialog id="journal-lesson-dialog" class="modal journal-edit-dialog"><form id="journal-lesson-form"><h2 id="journal-lesson-title">Занятие</h2><div class="filters"><label>Дата занятия<input id="journal-lesson-date" type="date" required></label><label>Номер пары<select id="journal-lesson-pair">${TIMES.map((t,i)=>`<option value="${i+1}">${i+1} · ${t}</option>`).join('')}</select></label></div><label>Тема занятия<textarea id="journal-lesson-topic" rows="3"></textarea></label><label>Домашнее задание<textarea id="journal-lesson-homework" rows="2"></textarea></label><div class="journal-bulk-attendance"><button type="button" data-journal-unmarked-absent>Неотмеченным — Н</button><p class="muted">Только эта пара. Уже выставленная посещаемость и оценки сохранятся.</p></div><p id="journal-lesson-error" role="alert" class="error" hidden></p><div class="actions"><button type="submit" class="primary">Применить</button><button type="button" data-journal-open-single>Одно занятие</button><button id="journal-lesson-delete" type="button" class="danger" data-journal-delete-current>Удалить занятие</button><button type="button" data-journal-close="journal-lesson-dialog">Отмена</button></div></form></dialog>`);
 let journalEditingCell=null,journalEditingLesson=null,journalReturnFocus=null;
@@ -138,10 +121,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
   const key=e.target.dataset.journalFilter;if(!key)return;
   const value=e.target.value;
-  if(['journalFrom','journalTo'].includes(key)&&!isDate(value))return;
-  if(key==='journalMonth'&&!/^\d{4}-\d{2}$/.test(value))return;
-  if(!['journalPeriod','journalMonth','journalSemester','journalFrom','journalTo','journalSort'].includes(key))return;
-  if(key==='journalSort'&&!['name','grade-desc','grade-asc','absence-desc','absence-asc'].includes(value))return;
+  if(key!=='journalSort'||!['name','grade-desc','grade-asc','absence-desc','absence-asc'].includes(value))return;
   state[key]=value;render();
 });
 $('#journal-cell-form').addEventListener('submit',e=>{
