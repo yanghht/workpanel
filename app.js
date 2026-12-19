@@ -284,6 +284,7 @@ function render() {
   const subtitles={'Заметки':'Добавляйте заметки и обновляйте их статус.','Сегодня':'Пары, студенты и важные дела — в одном месте.','Расписание':'Две недели из вашего расписания. Нажмите на пару для перехода в журнал.','Журнал':'Посещаемость, оценки и содержание каждого занятия.','Группы':'Добавляйте студентов списком, по одному ФИО на строку.','Аттестация':'Отдельные ведомости и результаты студентов.','Сводка':'Оценки и пропуски по группе, предмету и периоду.','Калькулятор часов':'Отмечайте пары и следите за выполнением годовой нагрузки.','КТП':'Предметы, группы и история пройденных лекций и практик.'};
   $('#app').innerHTML=`<div class="shell"><aside><div class="brand"><span>▤</span><div>Мой журнал<small>Кабинет преподавателя</small></div></div><nav>${['Сегодня','Расписание','Журнал','Группы','Аттестация','Сводка','КТП','Калькулятор часов','Заметки'].map((t,i)=>`<button data-tab="${t}" class="${state.tab===t?'selected':''}"><span aria-hidden="true">${['◷','▦','▤','♙','✓','▥','☑','◴','✎'][i]}</span>${t}</button>`).join('')}</nav><div class="sidebar-bottom"><span class="avatar">ЯГ</span><div>Гаркушин Я.В.<small>Локальная версия</small></div></div></aside><main><header><div class="crumb">Кабинет преподавателя <span>/ ${state.tab}</span></div><span>Хранение в этом браузере</span></header><div class="page"><div class="heading"><div><p class="eyebrow">2026 / 2027 УЧЕБНЫЙ ГОД</p><h1>${titles[state.tab]}</h1><p class="muted">${subtitles[state.tab]}</p></div><div class="actions"><button id="save-button" class="primary" data-action="save">Сохранить</button><button data-action="print">Печать</button></div></div><div id="save-status" class="save-status" role="status"></div>${loadError?`<div class="error" role="alert">${escapeHTML(loadError)}</div>`:''}<div class="workspace">${renderContent()}</div><footer><span>Изменения записываются на устройство кнопкой «Сохранить». Общую базу можно подключить кнопкой «Аккаунт и синхронизация».</span><div class="actions"><button data-action="backup">↓ Резервная копия</button><button data-action="restore">↑ Восстановить</button></div></footer></div></main></div>`;
   updateStatus();
+  globalThis.enhanceJournal?.();
   finishViewRender(keptAreas);
 }
 function renderContent() {
@@ -339,8 +340,14 @@ function restoreGroup(id){
   g.deleted=false;sortGroups();state.group=g.id;changed();render();$('#group-message').textContent='Группа восстановлена.';
 }
 
+const rosterCollator = new Intl.Collator('ru', {sensitivity:'accent', numeric:true});
+function compareRosterNames(a, b) {
+  const clean = name => name.trim().replace(/\s+/g, ' ');
+  return rosterCollator.compare(clean(a.name), clean(b.name)) || a.id.localeCompare(b.id);
+}
+
 function renderDeletedStudents(group){
-  const removed=(group?.students||[]).filter(s=>s.deleted);
+  const removed = (group?.students || []).filter(s => s.deleted).sort(compareRosterNames);
   return removed.length?`<details class="removed-students"><summary>Удалённые студенты · ${removed.length}</summary><p class="muted">Оценки и посещаемость сохранены. Для возврата нажмите «Восстановить».</p>${removed.map(s=>`<div class="deleted-group"><span>${renderStudentName(s)}</span><button type="button" data-restore-student="${escapeHTML(s.id)}">Восстановить</button></div>`).join('')}</details>`:'';
 }
 function removeStudent(id){
@@ -391,10 +398,11 @@ function renderJournalContext(){
 function renderRosterInput(){
   return `<p class="muted">По одному ФИО на строку. Новые имена добавятся к текущему списку.</p><textarea id="roster" rows="4" placeholder="Иванов Иван Иванович&#10;Петрова Анна Сергеевна" aria-label="Список студентов"></textarea><button type="button" class="primary" data-action="add-students" ${activeGroup()?'':'disabled'}>+ Добавить в группу</button>`;
 }
-function renderStudentName(student,editable=false){
+function renderStudentName(student,editable=false,card=false){
+  const name=card?'<button type="button" class="v-name" data-card="'+escapeHTML(student.id)+'">'+escapeHTML(student.name)+'</button>':escapeHTML(student.name);
   const tags=student.tags||[];
   const tag=label=>`<span class="student-tag">${escapeHTML(label)}</span>`;
-  return `${escapeHTML(student.name)}${tags.length||editable?`<span class="student-tags">
+  return `${name}${tags.length||editable?`<span class="student-tags">
     ${tags.length?tag(tags[0]):''}
     ${tags.length>1?`<details class="student-tags-more"><summary aria-label="Ещё пометки: ${tags.length-1}">+${tags.length-1}</summary>${tags.slice(1).map(tag).join('')}</details>`:''}
     ${editable?`<button type="button" class="student-tags-edit" data-edit-student-tags="${escapeHTML(student.id)}" aria-label="Пометки: ${escapeHTML(student.name)}">Пометки</button>`:''}
@@ -402,7 +410,7 @@ function renderStudentName(student,editable=false){
 }
 
 function renderRoster(group){
-  const students=activeStudents(group);
+  const students = activeStudents(group).sort(compareRosterNames);
   return students.length?`<ol class="roster">${students.map(s=>`<li><span>${renderStudentName(s,true)}</span><span class="student-actions"><button type="button" data-rename-student="${escapeHTML(s.id)}" aria-label="Изменить ФИО: ${escapeHTML(s.name)}">Изменить</button><button type="button" data-remove-student="${escapeHTML(s.id)}" class="danger" aria-label="Удалить студента: ${escapeHTML(s.name)}">Удалить</button></span></li>`).join('')}</ol>`:'<p class="muted">Список пока не добавлен.</p>';
 }
 function renderJournalRoster(){

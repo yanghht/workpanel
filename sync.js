@@ -141,7 +141,7 @@
   window.addEventListener('online',()=>{if(account())setMessage('Интернет доступен · для обмена записями нажмите кнопку синхронизации');});
   window.addEventListener('offline',()=>{if(account())setMessage('Без сети · изменения ждут отправки');});
   window.addEventListener('storage',e=>{if(e.key===AUTH){try{session=read(AUTH);generation++;conflicts=null;setMessage(account()?'Аккаунт изменился · синхронизация по кнопке':'Вы вышли · журнал остался на этом устройстве');}catch{}}});
-  globalThis.JournalCloud={changed,sync,show};
+  globalThis.JournalCloud={changed,sync,show,pending:()=>Boolean(account()&&!M.equal(meta().base,data))};
   setMessage(account()?'Аккаунт сохранён · синхронизация по кнопке':'Синхронизация не подключена');
   // Email-confirmation links may carry a session. Strip tokens from the address immediately.
   globalThis.JournalCloud.ready=(async()=>{
